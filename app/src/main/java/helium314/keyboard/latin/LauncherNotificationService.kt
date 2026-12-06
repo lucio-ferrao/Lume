@@ -36,6 +36,9 @@ class LauncherNotificationService : NotificationListenerService() {
         /** the shortcut it belongs to, as its app tells it (a session of Termarchy) */
         val shortcutId: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notification.shortcutId else null
 
+        /** whether a swipe in the status bar dismisses it (neither ongoing nor marked as not to be cleared) */
+        val clearable get() = notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR) == 0
+
         /** its buttons, without those that ask for a text (a reply) */
         val actions: List<Notification.Action> get() =
             notification.actions.orEmpty().filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() }
@@ -78,6 +81,7 @@ class LauncherNotificationService : NotificationListenerService() {
         val entries = entries()
         AppLauncherMode.bump(this, entries)
         onChange?.invoke()
+        HomeEntriesProvider.notificationsChanged(this)
         // not in the strip the silent and ongoing ones, shown in the list for some apps
         val ranking = try { currentRanking } catch (e: Exception) { null }
         entries.firstOrNull { it.key == sbn?.key }?.takeIf { sbn != null && isLoud(sbn, ranking) }
@@ -87,6 +91,7 @@ class LauncherNotificationService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         onChange?.invoke()
+        HomeEntriesProvider.notificationsChanged(this)
         ScreenAgentService.instance?.notificationIcons?.update()
     }
 
@@ -108,6 +113,13 @@ class LauncherNotificationService : NotificationListenerService() {
             } catch (e: Exception) {
                 Log.w(TAG, "can't dismiss the notification $key", e)
             }
+        }
+
+        /** taps the button named [title] of the notification [key] of the list ([entries]); false if it is no longer there */
+        fun press(key: String, title: String): Boolean {
+            val entry = entries().firstOrNull { it.key == key } ?: return false
+            val action = entry.actions.firstOrNull { it.title.toString() == title } ?: return false
+            return entry.run(action)
         }
 
         /** the apps whose silent and ongoing notifications are in the list, set in the settings ("Silent notifications") */
