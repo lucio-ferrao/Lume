@@ -188,6 +188,7 @@ public final class InputLogic {
         mWordComposer.restartCombining(combiningSpec);
         resetComposingState(true /* alsoResetLastComposedWord */);
         mDeleteCount = 0;
+        mRecentAutocorrections.clear();
         mSpaceState = SpaceState.NONE;
         mRecapitalizeStatus.disable(); // Do not perform recapitalize until the cursor is moved once
         mCurrentlyPressedHardwareKeys.clear();
@@ -2006,8 +2007,9 @@ public final class InputLogic {
     /**
      * A word was committed (just now, [committed], ending at the cursor): where an autocorrection put another word a
      * moment ago, the user corrected the keyboard, however (retyping, a suggestion, the word touched with the cursor),
-     * so what was typed then is remembered as meaning [committed], or as staying itself when the same was typed again
-     * (also when it was autocorrected the same way again). An autocorrection is noted for this.
+     * so what was typed then is remembered as meaning [committed] when it resembles it (another word is a change of
+     * mind), or as staying itself when the same was typed again (also when it was autocorrected the same way again).
+     * An autocorrection is noted for this; a new input session forgets them, as positions start again.
      */
     private void learnFromCorrectedAutocorrection(final SettingsValues settingsValues, final String typed,
             final String committed, final int commitType) {
@@ -2019,8 +2021,13 @@ public final class InputLogic {
         if (there != null) {
             mRecentAutocorrections.remove(there);
             if (remembersChoices(settingsValues)) {
-                if (!committed.equals(there.corrected))
-                    CorrectionMemory.INSTANCE.remember(there.typed, committed.equalsIgnoreCase(there.typed) ? there.typed : committed, true);
+                if (!committed.equals(there.corrected)) {
+                    // another word written there is a correction only when it resembles what was typed
+                    if (committed.equalsIgnoreCase(there.typed))
+                        CorrectionMemory.INSTANCE.remember(there.typed, there.typed, true);
+                    else if (CorrectionMemory.INSTANCE.resembles(there.typed, committed))
+                        CorrectionMemory.INSTANCE.remember(there.typed, committed, true);
+                }
                 else if (commitType == LastComposedWord.COMMIT_TYPE_DECIDED_WORD && typed.equalsIgnoreCase(there.typed))
                     CorrectionMemory.INSTANCE.remember(there.typed, there.typed, true);
             }

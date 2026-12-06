@@ -4,6 +4,7 @@ package helium314.keyboard.latin
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -63,6 +64,34 @@ object CorrectionMemory {
 
     @Synchronized
     fun clear() = prefs?.edit { clear() }
+
+    /**
+     * Whether [word] can be what [typed] meant: it completes it, or differs in few letters (a third of the longer,
+     * at least one), ignoring case and accents. Another word altogether is a change of mind, not a correction.
+     */
+    fun resembles(typed: String, word: String): Boolean {
+        val a = plain(typed)
+        val b = plain(word)
+        if (b.startsWith(a)) return true
+        return editDistance(a, b) <= maxOf(1, maxOf(a.length, b.length) / 3)
+    }
+
+    private fun plain(text: String) =
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(COMBINING_MARKS, "")
+
+    private val COMBINING_MARKS = Regex("\\p{Mn}+")
+
+    private fun editDistance(a: String, b: String): Int {
+        var previous = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val current = IntArray(b.length + 1)
+            current[0] = i
+            for (j in 1..b.length)
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            previous = current
+        }
+        return previous[b.length]
+    }
 
     private fun key(typed: String) = typed.lowercase(Locale.ROOT)
 
