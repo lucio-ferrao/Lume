@@ -6,6 +6,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
@@ -35,6 +37,24 @@ class LauncherNotificationService : NotificationListenerService() {
 
         /** the shortcut it belongs to, as its app tells it (a session of Termarchy) */
         val shortcutId: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notification.shortcutId else null
+
+        /** its icon in the status bar */
+        val smallIcon: Icon? get() = notification.smallIcon
+
+        /**
+         * the name by its icon with the screen off ([NotificationIcons]) and on the background of the Swatchy watch: the
+         * name of a group chat whole; else the first name of the title ("Marta Sales" → "Marta", "~Paula Costa" →
+         * "Paula"), whole if it has less than [SHORT_NAME_LETTERS] letters or no letter at all (a phone number); the
+         * name of the app, without a title
+         */
+        fun shortName(context: Context): String {
+            val name = title.trim().trimStart('~').trim()
+            return when {
+                name.isEmpty() -> appName(context, packageName)
+                isGroup || name.count { it.isLetter() } < SHORT_NAME_LETTERS -> name
+                else -> name.split(Regex("\\s+"), 2)[0]
+            }
+        }
 
         /** whether a swipe in the status bar dismisses it (neither ongoing nor marked as not to be cleared) */
         val clearable get() = notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR) == 0
@@ -81,7 +101,7 @@ class LauncherNotificationService : NotificationListenerService() {
         val entries = entries()
         AppLauncherMode.bump(this, entries)
         onChange?.invoke()
-        HomeEntriesProvider.notificationsChanged(this)
+        HomeEntriesProvider.changed(this)
         // not in the strip the silent and ongoing ones, shown in the list for some apps
         val ranking = try { currentRanking } catch (e: Exception) { null }
         entries.firstOrNull { it.key == sbn?.key }?.takeIf { sbn != null && isLoud(sbn, ranking) }
@@ -91,7 +111,7 @@ class LauncherNotificationService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         onChange?.invoke()
-        HomeEntriesProvider.notificationsChanged(this)
+        HomeEntriesProvider.changed(this)
         ScreenAgentService.instance?.notificationIcons?.update()
     }
 
@@ -163,13 +183,15 @@ class LauncherNotificationService : NotificationListenerService() {
             return Entry(sbn.key, sbn.packageName, "", text, sbn.postTime, false, sbn.notification)
         }
 
-        /** the notifications in the status bar that are neither ongoing nor silent, newest first, for the [NotificationIcons] */
-        fun loud(): List<StatusBarNotification> {
-            val service = instance ?: return emptyList()
-            val notifications = try { service.activeNotifications } catch (e: Exception) { null } ?: return emptyList()
-            val ranking = try { service.currentRanking } catch (e: Exception) { null }
-            return notifications.filter { isShown(it) && isLoud(it, ranking) }.sortedByDescending { it.postTime }
+        /** the name of the app [packageName], as the launcher shows it; the package itself if it can't be read */
+        fun appName(context: Context, packageName: String): String = try {
+            val pm = context.packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            packageName
         }
+
+        private const val SHORT_NAME_LETTERS = 6
 
         /** neither ongoing nor silent */
         private fun isLoud(sbn: StatusBarNotification, ranking: RankingMap?): Boolean {
