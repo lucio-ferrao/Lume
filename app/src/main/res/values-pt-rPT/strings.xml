@@ -595,4 +595,17 @@
     <string name="mousarchy_pair">Emparelhar</string>
     <string name="app_shortcuts_not_home">Só a app de ecrã inicial pode ver os atalhos das apps: escolhe o Keyarchy como app de ecrã inicial (Definições › Apps › Apps predefinidas).</string>
     <string name="link_relay">Links para o espaço privado</string>
+    <string name="launcher_birthday">🎂 %1$s faz anos %2$s</string>
+    <string name="launcher_birthday_age">🎂 %1$s faz %2$d anos %3$s</string>
+    <string name="launcher_day_today">hoje</string>
+    <string name="launcher_day_tomorrow">amanhã</string>
+    <string name="launcher_day_after">depois de amanhã</string>
+    <string name="launcher_birthday_person">🎂 faz anos %1$s</string>
+    <string name="launcher_birthday_person_age">🎂 faz %1$d anos %2$s</string>
+    <string name="launcher_event_until">até %1$s</string>
+    <string name="learned_words_tidy">Arrumar</string>
+    <string name="learned_words_tidy_confirm">Apagar as palavras aprendidas que não estão no dicionário da língua delas: as da tua outra língua, e as usadas uma vez ou nenhuma (quase sempre gralhas)? Os nomes e termos usados mais vezes ficam.</string>
+    <string name="suggestion_do_not_suggest">Não sugerir «%1$s»</string>
+    <string name="suggestion_do_not_correct">Não corrigir «%1$s» para «%2$s»</string>
+    <string name="suggestion_forget_correction">Esquecer «%1$s» → «%2$s»</string>
 </resources>

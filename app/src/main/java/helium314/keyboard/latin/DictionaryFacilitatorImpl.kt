@@ -336,6 +336,11 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     private fun findDictGroupForAddingWord(word: String, wasAutoCapitalized: Boolean, isBeginningOfSentence: Boolean): DictionaryGroup? {
         if (dictionaryGroups.size == 1) return dictionaryGroups[0]
+        // a word in the main dictionary of only one of the languages is learned in that one, whichever is preferred now
+        val inMainDictionary = dictionaryGroups.filter { group ->
+            isValidWord(word, arrayOf(Dictionary.TYPE_MAIN), group) || isValidWord(word.lowercase(group.locale), arrayOf(Dictionary.TYPE_MAIN), group)
+        }
+        if (inMainDictionary.size == 1) return inMainDictionary[0]
         val requiredConfidence = currentlyPreferredDictionaryGroup.confidence - 1
         val maybe = if (isBeginningOfSentence) dictionaryGroups // we expect user is more likely to switch language here, so we consider all groups
             else dictionaryGroups.filter { it.confidence >= requiredConfidence } // avoid potentially unwanted switches in the middle of a sentence

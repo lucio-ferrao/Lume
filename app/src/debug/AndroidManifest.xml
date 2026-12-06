@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- cleaning what the keyboard learned, from the computer by adb (only the shell has DUMP) -->
+        <receiver android:name="helium314.keyboard.latin.LearnedWordsDebugReceiver"
+            android:permission="android.permission.DUMP"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.ferrao.homekey.LEARNED_DUMP" />
+                <action android:name="org.ferrao.homekey.LEARNED_FORGET" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

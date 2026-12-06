@@ -14,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.CorrectionMemory
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
+import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.history.UserHistoryDictUtils
 import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.getSecondaryLocales
@@ -32,6 +34,7 @@ import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -45,7 +48,7 @@ private sealed interface LearnedLine {
 /**
  * The corrections remembered ([CorrectionMemory]: what was typed and what was chosen for it, the newest first), and
  * the words learned from typing (the user history) in the languages of the keyboard, by language and the most used
- * first; to delete single ones or all of them.
+ * first, without those not used any more; to delete single ones or all of them, or to tidy up ([tidyLearnedWords]).
  */
 @Composable
 fun LearnedWordsScreen(
@@ -55,6 +58,8 @@ fun LearnedWordsScreen(
     var words by remember { mutableStateOf<Map<Locale, List<String>>>(emptyMap()) }
     var choices by remember { mutableStateOf<List<CorrectionMemory.Choice>>(emptyList()) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showTidyDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val correctionsTitle = stringResource(R.string.learned_words_corrections)
     LaunchedEffect(Unit) {
         CorrectionMemory.init(ctx)
@@ -64,7 +69,10 @@ fun LearnedWordsScreen(
     SearchScreen(
         onClickBack = onClickBack,
         title = { Text(stringResource(R.string.learned_words)) },
-        menu = listOf(stringResource(R.string.learned_words_clear) to { showClearDialog = true }),
+        menu = listOf(
+            stringResource(R.string.learned_words_tidy) to { showTidyDialog = true },
+            stringResource(R.string.learned_words_clear) to { showClearDialog = true },
+        ),
         filteredItems = { term ->
             val shownChoices = choices.filter { it.typed.contains(term, true) || it.word.contains(term, true) }
             (if (shownChoices.isEmpty()) emptyList()
@@ -110,13 +118,53 @@ fun LearnedWordsScreen(
             },
             content = { Text(stringResource(R.string.learned_words_clear_confirm)) },
         )
+    if (showTidyDialog)
+        ConfirmationDialog(
+            onDismissRequest = { showTidyDialog = false },
+            onConfirmed = {
+                scope.launch {
+                    withContext(Dispatchers.IO) { tidyLearnedWords(ctx) }
+                    // the history removes the words in the background
+                    delay(500)
+                    words = withContext(Dispatchers.IO) { learnedWords(ctx) }
+                }
+            },
+            content = { Text(stringResource(R.string.learned_words_tidy_confirm)) },
+        )
+}
+
+/** the languages of the keyboard, with the secondary ones */
+private fun keyboardLocales(): List<Locale> = SubtypeSettings.getEnabledSubtypes(true)
+    .flatMap { listOf(it.locale()) + getSecondaryLocales(it.extraValue) }.distinct()
+
+/**
+ * Takes out of the user history the words not in the main dictionary of their language: those of another language of
+ * the keyboard, learned in the wrong one, and those used once or never, mostly typos. Words of neither language used
+ * more (names, terms) stay.
+ */
+private fun tidyLearnedWords(context: Context) {
+    val locales = keyboardLocales()
+    val mains = locales.associateWith { DictionaryFactory.createMainDictionaryCollection(context, it, false) }
+    try {
+        fun inMain(locale: Locale, word: String) =
+            mains.getValue(locale).let { it.isValidWord(word) || it.isValidWord(word.lowercase(locale)) }
+        for (locale in locales) {
+            val history = UserHistoryDictUtils.getUserHistoryDictionary(context, locale)
+            for (property in history.wordProperties) {
+                val word = property.mWord
+                if (inMain(locale, word)) continue
+                if (property.mProbabilityInfo.mCount <= 1 || locales.any { it != locale && inMain(it, word) })
+                    history.removeUnigramEntryDynamically(word)
+            }
+        }
+    } finally {
+        mains.values.forEach { it.close() }
+    }
 }
 
 /** the words of the user history of each language of the keyboard, the most used first */
 private suspend fun learnedWords(context: Context): Map<Locale, List<String>> {
-    val locales = SubtypeSettings.getEnabledSubtypes(true)
-        .flatMap { listOf(it.locale()) + getSecondaryLocales(it.extraValue) }.distinct()
-    return locales.associateWith { locale ->
+    return keyboardLocales().associateWith { locale ->
         val dictionary = UserHistoryDictUtils.getUserHistoryDictionary(context, locale)
         // a dictionary not opened yet by the keyboard loads in the background
         var properties = dictionary.wordProperties
@@ -125,6 +173,7 @@ private suspend fun learnedWords(context: Context): Map<Locale, List<String>> {
             delay(200)
             properties = dictionary.wordProperties
         }
-        properties.sortedByDescending { it.mProbabilityInfo.mProbability }.map { it.mWord }.distinct()
+        // those not used any more (0) are being forgotten, and hardly change the suggestions
+        properties.filter { it.mProbabilityInfo.mCount > 0 }.sortedByDescending { it.mProbabilityInfo.mProbability }.map { it.mWord }.distinct()
     }.filterValues { it.isNotEmpty() }
 }

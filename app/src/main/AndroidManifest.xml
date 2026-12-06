@@ -189,6 +189,12 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             </intent-filter>
         </receiver>
 
+        <!-- the list of the home screen for the Swatchy (notifications and events in order); the provider checks the
+             caller's package itself -->
+        <provider android:name="helium314.keyboard.latin.HomeEntriesProvider"
+            android:authorities="${applicationId}.home"
+            android:exported="true" />
+
         <!-- for pasting files from internal clipboard -->
         <provider android:name="helium314.keyboard.latin.database.ClipboardContentProvider"
             android:authorities="@string/clipboard_provider_authority"

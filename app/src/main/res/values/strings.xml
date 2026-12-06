@@ -1374,4 +1374,22 @@ New dictionary:
     <!-- new strings should go above the section for gesture data gathering -->
     <!-- Name of the activity passing links to the private space (not shown in the list of the launcher mode). -->
     <string name="link_relay">Links to the private space</string>
+    <!-- A birthday of a contact in the list of the home screen: name, day (today, tomorrow...); with the age. -->
+    <string name="launcher_birthday">🎂 %1$s\'s birthday %2$s</string>
+    <string name="launcher_birthday_age">🎂 %1$s turns %2$d %3$s</string>
+    <string name="launcher_day_today">today</string>
+    <string name="launcher_day_tomorrow">tomorrow</string>
+    <string name="launcher_day_after">the day after tomorrow</string>
+    <!-- A birthday under the name of a person of the list: day (today, tomorrow...); with the age. -->
+    <string name="launcher_birthday_person">🎂 birthday %1$s</string>
+    <string name="launcher_birthday_person_age">🎂 turns %1$d %2$s</string>
+    <!-- Under an event of several days going on: until its last day ("until 5 December"). -->
+    <string name="launcher_event_until">until %1$s</string>
+    <!-- Tidying up the words learned from typing: the typos and those learned in the wrong language. -->
+    <string name="learned_words_tidy">Tidy up</string>
+    <string name="learned_words_tidy_confirm">Delete the words learned that are not in the dictionary of their language: those of your other language, and those used once or never (mostly typos)? Names and terms used more stay.</string>
+    <!-- The menu of a long press on a suggestion: the word; the typed word and the suggestion. -->
+    <string name="suggestion_do_not_suggest">Don\'t suggest “%1$s”</string>
+    <string name="suggestion_do_not_correct">Don\'t correct “%1$s” to “%2$s”</string>
+    <string name="suggestion_forget_correction">Forget “%1$s” → “%2$s”</string>
 </resources>

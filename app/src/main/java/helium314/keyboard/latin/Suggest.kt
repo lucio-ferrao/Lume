@@ -94,19 +94,20 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // what was chosen before for the typed word (CorrectionMemory) comes first and is the autocorrection; when the
         // typed word itself was kept, it is not autocorrected. Another word chosen for a valid one (e -> É, comi -> comigo)
-        // depended on what was being written, and is forgotten.
+        // depended on what was being written, and a word that is none kept (nao: an autocorrection undone by a backspace
+        // meant for the space) was mostly by accident: both are forgotten.
         val typedWordIsValid by lazy {
             mDictionaryFacilitator.isValidSpellingWord(typedWordString)
                 || mDictionaryFacilitator.isValidSpellingWord(typedWordString.lowercase(mDictionaryFacilitator.mainLocale))
         }
         val choice = if (resultsArePredictions) null
-            else CorrectionMemory.choiceFor(typedWordString)?.let { capitalize(it, capsMode, mDictionaryFacilitator.mainLocale) }
-                ?.takeIf { chosen ->
-                    if (!chosen.equals(typedWordString, ignoreCase = true) && typedWordIsValid) {
+            else CorrectionMemory.choiceFor(typedWordString)
+                ?.takeIf { remembered ->
+                    if (!remembered.deliberate && remembered.word.equals(typedWordString, ignoreCase = true) != typedWordIsValid) {
                         CorrectionMemory.forget(typedWordString)
                         false
                     } else true
-                }
+                }?.let { capitalize(it.word, capsMode, mDictionaryFacilitator.mainLocale) }
         val keepsTypedWord = choice != null && choice.equals(typedWordString, ignoreCase = true)
         if (choice != null && !keepsTypedWord) {
             suggestionsContainer.removeAll { it.mWord == choice }

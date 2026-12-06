@@ -1984,6 +1984,51 @@ public final class InputLogic {
                 || mDictionaryFacilitator.isValidSpellingWord(word.toLowerCase(mDictionaryFacilitator.getMainLocale()));
     }
 
+    /** An autocorrection: what was typed, what the keyboard put, where (its start) and when. */
+    private static final class Autocorrection {
+        final String typed;
+        final String corrected;
+        final int start;
+        final long time;
+
+        Autocorrection(final String typed, final String corrected, final int start, final long time) {
+            this.typed = typed;
+            this.corrected = corrected;
+            this.start = start;
+            this.time = time;
+        }
+    }
+
+    /** the autocorrections of the last [AUTOCORRECTION_WATCH_MS], to learn when the user corrects one */
+    private final ArrayList<Autocorrection> mRecentAutocorrections = new ArrayList<>();
+    private static final long AUTOCORRECTION_WATCH_MS = 5 * 60_000L;
+
+    /**
+     * A word was committed (just now, [committed], ending at the cursor): where an autocorrection put another word a
+     * moment ago, the user corrected the keyboard, however (retyping, a suggestion, the word touched with the cursor),
+     * so what was typed then is remembered as meaning [committed], or as staying itself when the same was typed again
+     * (also when it was autocorrected the same way again). An autocorrection is noted for this.
+     */
+    private void learnFromCorrectedAutocorrection(final SettingsValues settingsValues, final String typed,
+            final String committed, final int commitType) {
+        final long now = SystemClock.uptimeMillis();
+        final int start = mConnection.getExpectedSelectionStart() - committed.length();
+        mRecentAutocorrections.removeIf(a -> now - a.time > AUTOCORRECTION_WATCH_MS);
+        Autocorrection there = null;
+        for (final Autocorrection a : mRecentAutocorrections) if (a.start == start) there = a;
+        if (there != null) {
+            mRecentAutocorrections.remove(there);
+            if (remembersChoices(settingsValues)) {
+                if (!committed.equals(there.corrected))
+                    CorrectionMemory.INSTANCE.remember(there.typed, committed.equalsIgnoreCase(there.typed) ? there.typed : committed, true);
+                else if (commitType == LastComposedWord.COMMIT_TYPE_DECIDED_WORD && typed.equalsIgnoreCase(there.typed))
+                    CorrectionMemory.INSTANCE.remember(there.typed, there.typed, true);
+            }
+        }
+        if (commitType == LastComposedWord.COMMIT_TYPE_DECIDED_WORD && !typed.isEmpty() && !typed.equals(committed))
+            mRecentAutocorrections.add(new Autocorrection(typed, committed, start, now));
+    }
+
     /** whether the choices of suggestions are remembered: not in incognito mode, without learning or in a shell */
     private static boolean remembersChoices(final SettingsValues settingsValues) {
         return !settingsValues.mIncognitoModeEnabled && settingsValues.mUsePersonalizedDicts
@@ -2020,8 +2065,10 @@ public final class InputLogic {
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
         }
-        // an autocorrection undone: the typed word is kept, and not autocorrected the next time
-        if (remembersChoices(inputTransaction.getSettingsValues()) && !TextUtils.equals(originallyTypedWord, committedWord))
+        // an autocorrection of a word undone: the typed word is kept, and not autocorrected the next time; for what is not a
+        // word (nao), the backspace was most likely meant for the space after the correction
+        if (remembersChoices(inputTransaction.getSettingsValues()) && !TextUtils.equals(originallyTypedWord, committedWord)
+                && isValidWord(originallyTypedWord.toString()))
             CorrectionMemory.INSTANCE.remember(originallyTypedWord.toString(), originallyTypedWord.toString());
         final String stringToCommit = originallyTypedWord +
                 (usePhantomSpace ? "" : separatorString);
@@ -2515,7 +2562,9 @@ public final class InputLogic {
             Log.d(TAG, "commitChosenWord() : NgramContext = " + ngramContext);
             startTimeMillis = SystemClock.elapsedRealtime();
         }
+        final String typedWord = mWordComposer.getTypedWord();
         mConnection.commitText(chosenWordWithSuggestions, 1);
+        learnFromCorrectedAutocorrection(settingsValues, typedWord, chosenWord, commitType);
         if (DebugFlags.DEBUG_ENABLED) {
             long runTimeMillis = SystemClock.elapsedRealtime() - startTimeMillis;
             Log.d(TAG, "commitChosenWord() : " + runTimeMillis + " ms to run "

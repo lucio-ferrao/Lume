@@ -25,6 +25,9 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import helium314.keyboard.latin.CorrectionMemory
+import android.view.ContextThemeWrapper
+import android.widget.PopupMenu
 import androidx.core.view.doOnNextLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -48,7 +51,6 @@ import helium314.keyboard.latin.utils.createToolbarKey
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.removeFirst
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         fun pickSuggestionManually(word: SuggestedWordInfo?)
         fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean)
         fun removeSuggestion(word: String?)
+        /** the suggestions again, after a correction was remembered or forgotten */
+        fun refreshSuggestions()
         fun removeExternalSuggestions()
         fun onSwipeDownOnToolbar()
     }
@@ -353,47 +357,40 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // actually private stuff
 
     @SuppressLint("ClickableViewAccessibility") // no need for View#performClick, we only return false mostly anyway
+    /**
+     * A long press on a suggestion: a menu to take out what is wrong in it. Not suggesting the word any more (taken out
+     * of the dictionaries it was learned in, and blacklisted); for the autocorrection of what is typed, not correcting it
+     * to this word; for a correction remembered ([CorrectionMemory]), forgetting it; with debugging on, which dictionary
+     * it comes from. Without any of them, the more suggestions, as before.
+     */
     private fun onLongClickSuggestion(wordView: TextView): Boolean {
-        var showIcon = true
-        if (wordView.tag is Int) {
-            val index = wordView.tag as Int
-            val type = suggestedWords.getInfo(index).mSourceDict
-            if (type == Dictionary.DICTIONARY_USER_TYPED || type == Dictionary.DICTIONARY_HARDCODED)
-                showIcon = false
-        }
-        if (showIcon) {
-            val icon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_BIN, context)!!
-            Settings.getValues().mColors.setColor(icon, ColorType.REMOVE_SUGGESTION_ICON)
-            val w = icon.intrinsicWidth
-            val h = icon.intrinsicHeight
-            wordView.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null)
-            wordView.ellipsize = TextUtils.TruncateAt.END
-            val downOk = AtomicBoolean(false)
-            wordView.setOnTouchListener { _, motionEvent ->
-                if (motionEvent.action == MotionEvent.ACTION_UP && downOk.get()) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
-                        removeSuggestion(wordView)
-                        wordView.cancelLongPress()
-                        wordView.isPressed = false
-                        return@setOnTouchListener true
-                    }
-                } else if (motionEvent.action == MotionEvent.ACTION_DOWN) {
-                    val x = motionEvent.x
-                    val y = motionEvent.y
-                    if (0 < x && x < w && 0 < y && y < h) {
-                        downOk.set(true)
-                    }
-                }
-                false
+        val index = wordView.tag as? Int ?: return showMoreSuggestions()
+        if (index >= suggestedWords.size()) return showMoreSuggestions()
+        val info = suggestedWords.getInfo(index)
+        val word = info.word
+        val typed = suggestedWords.typedWordInfo?.word.orEmpty()
+        val canRemove = info.mSourceDict != Dictionary.DICTIONARY_USER_TYPED && info.mSourceDict != Dictionary.DICTIONARY_HARDCODED
+        val other = typed.isNotEmpty() && !word.equals(typed, ignoreCase = true)
+        val remembered = other && CorrectionMemory.choiceFor(typed)?.word?.equals(word, ignoreCase = true) == true
+        val corrects = other && !remembered && suggestedWords.mWillAutoCorrect && index == SuggestedWords.INDEX_OF_AUTO_CORRECTION
+        val menu = PopupMenu(ContextThemeWrapper(context, android.R.style.Theme_DeviceDefault), wordView)
+        if (canRemove && !remembered) menu.menu.add(0, NOT_SUGGEST, 0, context.getString(R.string.suggestion_do_not_suggest, word))
+        if (corrects) menu.menu.add(0, NOT_CORRECT, 0, context.getString(R.string.suggestion_do_not_correct, typed, word))
+        if (remembered) menu.menu.add(0, FORGET, 0, context.getString(R.string.suggestion_forget_correction, typed, word))
+        if (DebugFlags.DEBUG_ENABLED) menu.menu.add(0, SOURCE, 0, "Source dictionary")
+        if (!menu.menu.hasVisibleItems()) return showMoreSuggestions()
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                NOT_SUGGEST -> removeSuggestion(wordView)
+                NOT_CORRECT -> CorrectionMemory.remember(typed, typed, deliberate = true)
+                FORGET -> CorrectionMemory.forget(typed)
+                SOURCE -> showSourceDict(wordView)
             }
+            if (item.itemId == NOT_CORRECT || item.itemId == FORGET) listener.refreshSuggestions()
+            true
         }
-        if (DebugFlags.DEBUG_ENABLED && (isShowingMoreSuggestionPanel || !showMoreSuggestions())) {
-            showSourceDict(wordView)
-            return true
-        }
-        return showMoreSuggestions()
+        menu.show()
+        return true
     }
 
     private fun showMoreSuggestions(): Boolean {
@@ -477,6 +474,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         @JvmField
         var DEBUG_SUGGESTIONS = false
         private const val DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.5f
+        private const val NOT_SUGGEST = 1
+        private const val NOT_CORRECT = 2
+        private const val FORGET = 3
+        private const val SOURCE = 4
         /** the microphone while not listening: about 40% */
         private const val VOICE_IDLE_ALPHA = 100
         private val TAG = SuggestionStripView::class.java.simpleName

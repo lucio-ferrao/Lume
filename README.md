@@ -44,6 +44,8 @@ The Keyarchy icon at the left of the suggestion strip turns the suggestion strip
 When Keyarchy is chosen as the home app, the home screen is the launcher mode as a vertical list above a search field (with an arrow at its left), on black, with the keyboard always open.
 
 - Tags, or the latest message of a person, under each name
+- Birthdays of the contacts and events taking whole days (all-day ones, and those of 24 hours or more) at fixed places: 3rd on the day (every day while an event lasts), 6th the day before, 9th two days before; a person of the list gets the birthday under the name ("🎂 faz 40 anos amanhã · 6 de dezembro") and opens as always; the birthdays Google puts in the calendar are left out, as they repeat the contacts'
+- The same list for the Swatchy (the app of the Fossil watch), with the notifications and the events in order, by a content provider (HomeEntriesProvider) open only to it
 - A long press opens a panel: name, tags, WhatsApp or Element for a person, uninstall an app, remove a shortcut
 - Swiping a notification, a message or an event aside dismisses it (an event only from the list); swiping an app, a person without a message or a shortcut takes it out of the recent ones, until opened again or, for a person or a shortcut, a new message or change
 - The home gesture or back clears the search; the hide key of the keyboard goes back to the app that was in front before (seen by the accessibility service; without it, the entry opened last)
@@ -63,7 +65,9 @@ All the features of HeliBoard (see its [wiki](https://github.com/HeliBorg/HeliBo
 - The suggestion strip on the background of the keyboard, and nothing written on the space bar (no language, no custom text)
 - Bluetooth devices do not start music: after 15 min without media playing, Keyarchy takes the media keys (a moment of silence, with a media session of its own) until another app plays, so the play key that some car radios and headphones send when they connect or after a call does nothing instead of starting the player used last; so does a wanted play key (steering wheel, headphones) then
 - Holding backspace deletes word by word (the first after 0.25 s, then one every 120 ms)
-- Corrections learned at once: a suggestion picked for what was typed (also when correcting a word later) comes first and is the autocorrection the next time, and an autocorrection undone is not done again; listed, with the words learned from typing, in Settings › Text correction › Learned words, where they can be deleted
+- Corrections learned at once: a suggestion picked for what is not a word comes first and is the autocorrection the next time, and an autocorrection undone is not done again; an autocorrection corrected in the next 5 minutes, however (retyping, a suggestion, the word touched with the cursor), teaches what was meant; listed, with the words learned from typing, in Settings › Text correction › Learned words, where they can be deleted, and tidied up (typos, and words learned in the wrong language)
+- A long press on a suggestion: don't suggest it, don't correct what is typed to it, or forget the correction remembered
+- A word in the main dictionary of only one of the languages is learned in that one
 - Learning threshold: how many times (3 to 10) a new word is typed before it goes to the personal dictionary
 - The shortcut of the dictionary for a word that is not one (nao → não) wins over the same word learned from typing; a valid word is not autocorrected to one that only differs in accents (e/é, esta/está), which comes first in the strip instead
 - Offline dictation with NVIDIA's Parakeet TDT 0.6B v3 by sherpa-onnx (text at each pause), when its model (about 670 MB) is downloaded once from an address given in the settings

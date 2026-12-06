@@ -1647,6 +1647,11 @@ public class LatinIME extends InputMethodService implements
     }
 
     @Override
+    public void refreshSuggestions() {
+        mHandler.postUpdateSuggestionStrip(InputStyle.TYPING);
+    }
+
+    @Override
     public void removeSuggestion(final String word) {
         mDictionaryFacilitator.removeWord(word);
     }

@@ -319,8 +319,10 @@ class HomeActivity : Activity() {
             // for a shortcut, the name of its app before the tags; for an event, its calendar; for an app found by its id, the id;
             // the tags only those matching the search
             val under = listOfNotNull(mode.appNameOf(app), mode.idMatchOf(app), app.calendar, mode.matchingTags(app).joinToString(" ").ifEmpty { null }).joinToString(" · ")
-            holder.tags.text = unread ?: mode.highlighted(under, Color.WHITE)
-            holder.tags.visibility = if (unread == null && under.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+            // a birthday in the next days, before their message
+            val news = listOfNotNull(app.birthday, unread).joinToString(" · ").ifEmpty { null }
+            holder.tags.text = news ?: mode.highlighted(under, Color.WHITE)
+            holder.tags.visibility = if (news == null && under.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
             holder.row.setOnClickListener { mode.open(app) }
             holder.row.setOnLongClickListener { mode.showActions(app); true }
             holder.actions.removeAllViews()

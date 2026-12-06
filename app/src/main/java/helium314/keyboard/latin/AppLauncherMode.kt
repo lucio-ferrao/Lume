@@ -77,6 +77,7 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 import java.security.MessageDigest
 import java.text.Normalizer
+import java.text.SimpleDateFormat
 import kotlin.math.abs
 
 /**
@@ -233,12 +234,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             HomeActivity.stopEditing()
             query.append(HomeActivity.fieldText())
         }
-        counts = readCounts(context)
-        lastUsed = readTimes(context, PREF_LAST_USED)
-        // a dismissal ends when the entry is opened again (or a message of the person comes) after it
-        dismissedRecent = readTimes(context, PREF_DISMISSED_RECENT).filter { (lastUsed[it.key] ?: 0L) <= it.value }
-            .toMutableMap()
-        choices = readChoices(context)
+        readSaved()
         // the players playing, followed while the mode is open (follow shows the list)
         try {
             val sessions = context.getSystemService(MediaSessionManager::class.java)
@@ -458,11 +454,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
     /** shows the search text and the results in the suggestion strip, or a message */
     override fun show() {
         if (!isActive) return
-        // messages that arrived while the mode was closed (before the apps were loaded, for instance) count too
-        if (bump(context, LauncherNotificationService.entries())) lastUsed = readTimes(context, PREF_LAST_USED)
-        val ranked = chosenFirst(withNotifications(alternativesFirst(withSettings(filter(apps, query.toString(), counts, lastUsed, dismissedRecent, byId = true))),
-            normalize(query.toString().trim())) + contactResults())
-        results = withEvents(listOfNotNull(urlEntry(), privateSpaceEntry()) + patternEntries() + withPlayers(ranked))
+        results = list()
         // nothing found: the text searched in the browser
         if (results.isEmpty() && query.isNotBlank()) searchEntry(query.toString().trim())?.let { results = listOf(it) }
         // on the home screen of Keyarchy the search is its own text field and the results a vertical list above it; the
@@ -740,18 +732,56 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             dismissedRecent[app.key] = System.currentTimeMillis()
             saveTimes(context, PREF_DISMISSED_RECENT, dismissedRecent)
         }
-        app.eventKey?.let { key ->
-            // the events dismissed before today are not needed any more
-            val today = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            val kept = dismissedEvents().filter { (it.substringAfter('|').toLongOrNull() ?: 0L) >= today }.toSet()
-            context.prefs().edit { putStringSet(PREF_DISMISSED_EVENTS, kept + key) }
-        }
+        app.eventKey?.let { dismissEvent(context, it) }
         show()
     }
 
     private fun dismissedEvents() = context.prefs().getStringSet(PREF_DISMISSED_EVENTS, emptySet())!!
+
+    /** the results for the search text (without one, the list of the home screen), in their order */
+    private fun list(): List<App> {
+        // messages that arrived while the mode was closed (before the apps were loaded, for instance) count too
+        if (bump(context, LauncherNotificationService.entries())) lastUsed = readTimes(context, PREF_LAST_USED)
+        val ranked = chosenFirst(withNotifications(alternativesFirst(withSettings(filter(apps, query.toString(), counts, lastUsed, dismissedRecent, byId = true))),
+            normalize(query.toString().trim())) + contactResults())
+        return withDayEntries(withEvents(listOfNotNull(urlEntry(), privateSpaceEntry()) + patternEntries() + withPlayers(ranked)))
+    }
+
+    /**
+     * The list of the home screen as it is now, without search text, for the Swatchy ([HomeEntriesProvider]): read as
+     * [start] and [followLiveStates] read it, with the players playing, but without showing it nor following its
+     * changes. On the main thread.
+     */
+    fun homeList(): List<App> {
+        readSaved()
+        agentStates = TermarchyAgents.read(context)
+        directRooms = ChatTyping.direct(context)
+        useLeftChats()
+        players = try {
+            context.getSystemService(MediaSessionManager::class.java).getActiveSessions(notificationListener())
+                .filter { it.packageName != context.packageName }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "no notification access, can't see the players", e)
+            emptyList()
+        }
+        // the keyboard just started (installed again): the list saved last time, not an empty one, which would leave out
+        // the events (their entries need the calendar app); the current one loads behind
+        if (apps.isEmpty()) {
+            apps = readSavedApps(context)
+            preload(context)
+        }
+        return list()
+    }
+
+    /** what the order of the list keeps between runs: launches, last uses, dismissals from the recent ones, choices */
+    private fun readSaved() {
+        counts = readCounts(context)
+        lastUsed = readTimes(context, PREF_LAST_USED)
+        // a dismissal ends when the entry is opened again (or a message of the person comes) after it
+        dismissedRecent = readTimes(context, PREF_DISMISSED_RECENT).filter { (lastUsed[it.key] ?: 0L) <= it.value }
+            .toMutableMap()
+        choices = readChoices(context)
+    }
 
     /**
      * For a shortcut: the name of its app (as named in the list), to tell which app it belongs to, and its detail. An
@@ -1151,8 +1181,8 @@ class AppLauncherMode(private val context: Context) : StripSearch {
 
     /**
      * On the home screen, [list] with the events of today in the calendars shown in the calendar app (and not turned
-     * off in the settings, "Calendars") that are not over yet, as "10:00 title", leaving out all-day ones and those of 24
-     * hours or more; with search text, those with it in the title. Each one goes as many places from the front as there
+     * off in the settings, "Calendars") that are not over yet, as "10:00 title", leaving out all-day ones (in
+     * [withDayEntries]) and those of 24 hours or more; with search text, those with it in the title. Each one goes as many places from the front as there
      * are whole hours until it begins (0 once begun), so it comes forward as it gets near.
      * Opening one shows it in the calendar app. The list is shown again when that changes, or when an event ends.
      */
@@ -1209,11 +1239,165 @@ class AppLauncherMode(private val context: Context) : StripSearch {
                 .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)) ?: continue
             entry.eventKey = "${event.id}|${event.begin}"
             entry.calendar = event.calendar.ifBlank { null }
+            entry.timed = Timed(event.title, event.begin, event.end)
             // the reminder of the calendar app for the same event would say the same (its title wrapped in direction marks)
             fun plain(s: String) = s.replace(Regex("\\p{Cf}"), "").trim()
             result.removeAll { it.notification?.packageName == entry.component.packageName && plain(it.notification.title) == plain(event.title) }
             last = minOf(maxOf((maxOf(event.begin - now, 0) / hour).toInt(), last + 1), result.size)
             result.add(last, entry)
+        }
+        return result
+    }
+
+    /**
+     * On the home screen, what takes a whole day today, tomorrow or the day after, at fixed places of [list]: the 3rd on
+     * the day, the 6th the day before, the 9th two days before (those of the same day one after another).
+     * - Birthdays of the contacts. A person of the list (a starred contact, or one of the chosen accounts) gets it under
+     *   the name ("🎂 faz 40 anos amanhã · 6 de dezembro", the age when the year is known) and opens as always; anyone
+     *   else gets an entry of their own ("🎂 Ema faz anos amanhã", with the date under it) that shows the contact.
+     * - All-day events and those of 24 hours or more of the calendars shown (as in [withEvents]), but the birthdays
+     *   calendar of Google, which repeats the contacts': by the day they begin, and on each day while they last, with the
+     *   calendar and the day under them (until when, for those going on). One going on, dismissed, is back the next day.
+     * With search text, those with it in the name or title. A slide hides one for the day. Shown again at midnight.
+     */
+    private fun withDayEntries(list: List<App>): List<App> {
+        list.forEach { if (it.birthday != null) { it.birthday = null; it.eventKey = null } }
+        if (!isOnHome) return list
+        val q = normalize(query.toString().trim())
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val days = (0..2).map { (today.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, it) } }
+        class Birthday(val contactId: Long, val lookup: String, val name: String, val days: Int, val age: Int?, val day: Long)
+        val birthdays = mutableMapOf<Long, Birthday>()
+        if (context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) try {
+            context.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf(ContactsContract.Data.CONTACT_ID,
+                ContactsContract.Data.LOOKUP_KEY, ContactsContract.Data.DISPLAY_NAME, ContactsContract.CommonDataKinds.Event.START_DATE),
+                "${ContactsContract.Data.MIMETYPE} = ? AND ${ContactsContract.CommonDataKinds.Event.TYPE} = ?",
+                arrayOf(ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE,
+                    ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY.toString()), null)?.use { c ->
+                while (c.moveToNext()) {
+                    val date = BIRTHDAY_DATE.find(c.getString(3)?.trim().orEmpty()) ?: continue
+                    val year = date.groupValues[1].toIntOrNull()
+                    val month = date.groupValues[2].toInt()
+                    val dayOfMonth = date.groupValues[3].toInt()
+                    val i = days.indexOfFirst { it.get(Calendar.MONTH) + 1 == month && it.get(Calendar.DAY_OF_MONTH) == dayOfMonth }
+                    if (i < 0) continue
+                    birthdays.getOrPut(c.getLong(0)) {
+                        Birthday(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), i,
+                            year?.let { days[i].get(Calendar.YEAR) - it }?.takeIf { it in 1..130 }, days[i].timeInMillis)
+                    }
+                }
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "no permission to read the contacts", e)
+        }
+        // the day of each changes at midnight
+        mainHandler.postDelayed(refresh, maxOf(days[1].timeInMillis - System.currentTimeMillis(), 1000))
+        val dismissed = dismissedEvents()
+        val date = SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMM"), Locale.getDefault())
+        val entries = birthdays.values
+            .filter { it.name.isNotBlank() && (q.isEmpty() || normalize(it.name).contains(q)) && "birthday:${it.contactId}|${it.day}" !in dismissed }
+            .sortedWith(compareBy({ it.days }, { it.name }))
+            .mapNotNull { birthday ->
+                val day = dayName(birthday.days)
+                val key = "birthday:${birthday.contactId}|${birthday.day}"
+                // the person's own entry: a contact of the chosen accounts by id, a starred contact's chat by name
+                val person = list.firstOrNull { it.contactId == birthday.contactId }
+                    ?: list.firstOrNull { (it.whatsAppDataId != null || it.element != null) && it.shortcut == null && it.originalLabel == birthday.name }
+                if (person != null) {
+                    person.birthday = (if (birthday.age != null) context.getString(R.string.launcher_birthday_person_age, birthday.age, day)
+                        else context.getString(R.string.launcher_birthday_person, day)) + " · " + date.format(birthday.day)
+                    person.eventKey = key
+                    return@mapNotNull person to birthday.days
+                }
+                val label = if (birthday.age != null) context.getString(R.string.launcher_birthday_age, birthday.name, birthday.age, day)
+                    else context.getString(R.string.launcher_birthday, birthday.name, day)
+                entry("birthday", label, Intent(Intent.ACTION_VIEW,
+                    ContactsContract.Contacts.getLookupUri(birthday.contactId, birthday.lookup)))?.also {
+                    it.eventKey = key
+                    it.calendar = date.format(birthday.day)
+                }?.let { it to birthday.days }
+            }
+        // Google puts the contacts' birthdays in the main calendar too ("Marta Maia - Aniversário"): those go as birthdays
+        val birthdayNames = birthdays.values.map { normalize(it.name) to it.days }
+        val all = (entries + dayEvents(q, days[0], birthdayNames)).sortedBy { it.second }
+        val result = (list - all.map { it.first }.toSet()).toMutableList()
+        var last = -1
+        for ((entry, day) in all) {
+            last = minOf(maxOf(2 + 3 * day, last + 1), result.size)
+            result.add(last, entry)
+        }
+        return result
+    }
+
+    private fun dayName(days: Int) = context.getString(when (days) {
+        0 -> R.string.launcher_day_today
+        1 -> R.string.launcher_day_tomorrow
+        else -> R.string.launcher_day_after
+    })
+
+    /**
+     * The events taking whole days (all-day ones, and those of 24 hours or more) beginning today, tomorrow or the day
+     * after, or going on today ([today] is its start), of the calendars shown, not declined nor dismissed, with [q] in
+     * the title, each with how many days until it begins (0 for one going on), but those with the name of someone in
+     * [birthdays] (normalized name, and days until the birthday) on that day. One going on is dismissed for the day only.
+     */
+    private fun dayEvents(q: String, today: Calendar, birthdays: List<Pair<String, Int>>): List<Pair<App, Int>> {
+        if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return emptyList()
+        val start = today.timeInMillis
+        // all-day events begin at midnight UTC of their day
+        val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear(); set(today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH))
+        }.timeInMillis
+        val day = 86_400_000L
+        val hiddenCalendars = context.prefs().getStringSet(PREF_HIDDEN_CALENDARS, emptySet())!!
+        val dismissed = dismissedEvents()
+        val until = SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMM"), Locale.getDefault())
+        val result = mutableListOf<Pair<App, Int>>()
+        try {
+            CalendarContract.Instances.query(context.contentResolver, arrayOf(CalendarContract.Instances.EVENT_ID,
+                CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
+                CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.VISIBLE,
+                CalendarContract.Instances.SELF_ATTENDEE_STATUS, CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Instances.CALENDAR_ID, CalendarContract.Calendars.OWNER_ACCOUNT),
+                minOf(start, utc), start + 3 * day)?.use { c ->
+                while (c.moveToNext()) {
+                    val allDay = c.getInt(4) == 1
+                    val begin = c.getLong(2)
+                    val end = c.getLong(3)
+                    if ((!allDay && end - begin < day) || c.getInt(5) == 0
+                        || c.getInt(6) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
+                        || c.getLong(8).toString() in hiddenCalendars
+                        || c.getString(9).orEmpty().contains("#contacts@group.v.calendar.google.com")) continue
+                    // the day it begins, counted from today, and whether it goes on today
+                    val beginDay = Math.floorDiv(if (allDay) begin - utc else begin - start, day).toInt()
+                    val ongoing = beginDay < 0 && (if (allDay) end - utc else end - start) > 0
+                    if (beginDay !in 0..2 && !ongoing) continue
+                    val days = if (ongoing) 0 else beginDay
+                    val title = c.getString(1).orEmpty()
+                    // one going on is dismissed for today only
+                    val key = "${c.getLong(0)}|${if (ongoing) start else begin}"
+                    if (title.isBlank() || key in dismissed || (q.isNotEmpty() && !normalize(title).contains(q))) continue
+                    if (allDay && birthdays.any { (name, birthdayDays) -> birthdayDays == days && normalize(title).contains(name) }) continue
+                    val entry = entry("event", title, Intent(Intent.ACTION_VIEW,
+                        ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, c.getLong(0)))
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+                        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)) ?: continue
+                    entry.eventKey = key
+                    // the last day of an all-day event is the day before its end (midnight UTC)
+                    val lastDay = if (allDay) Calendar.getInstance().apply {
+                        val last = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = end - 1 }
+                        clear(); set(last.get(Calendar.YEAR), last.get(Calendar.MONTH), last.get(Calendar.DAY_OF_MONTH))
+                    }.timeInMillis else end
+                    val whenText = if (ongoing) context.getString(R.string.launcher_event_until, until.format(lastDay)) else dayName(days)
+                    entry.calendar = listOf(c.getString(7).orEmpty(), whenText).filter { it.isNotBlank() }.joinToString(" · ")
+                    result.add(entry to days)
+                }
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "no permission to read the calendar", e)
         }
         return result
     }
@@ -1536,6 +1720,9 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         fun changedTime(now: Long) = if (active) now else since
     }
 
+    /** an event of the calendar with an hour: its title, begin and end (ms) */
+    class Timed(val title: String, val begin: Long, val end: Long)
+
     class App(val key: String, val kissId: String, val originalLabel: String, val component: ComponentName,
               val user: UserHandle, val icon: Drawable, label: String?, tags: List<String>,
               /** for a WhatsApp chat: the id of the WhatsApp row of the contact (ContactsContract.Data) */
@@ -1560,8 +1747,12 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         var unread: LauncherNotificationService.Entry? = null
         /** for an event of the calendar: its id and begin ("id|begin"), to dismiss it from the list */
         var eventKey: String? = null
+        /** a person's birthday in the next days ("🎂 faz 40 anos amanhã · 6 de dezembro"), shown under the name */
+        var birthday: String? = null
         /** for an event of the calendar: the calendar it is in, shown under it on the home screen */
         var calendar: String? = null
+        /** for an event of the calendar with an hour: its title alone and its times, for the Swatchy ([HomeEntriesProvider]) */
+        var timed: Timed? = null
         var label = label ?: originalLabel
             set(value) {
                 field = value
@@ -1642,6 +1833,9 @@ class AppLauncherMode(private val context: Context) : StripSearch {
                 launcherApps.getLauncherUserInfo(it)?.userType == UserManager.USER_TYPE_PROFILE_PRIVATE
             }
         }
+
+        /** the date of a birthday in the contacts: 1985-12-05, or --12-05 without the year */
+        private val BIRTHDAY_DATE = Regex("""^(?:(\d{4})|-)-(\d{1,2})-(\d{1,2})""")
 
         /** d, drive or go and a name: directions to a starred contact */
         private val DRIVE = Regex("""^(?:d|drive|go)\s+(.+)$""", RegexOption.IGNORE_CASE)
@@ -1790,6 +1984,20 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         /** the icon of an app of the main profile as in the list, or null if the list does not have it (yet) */
         fun iconOf(packageName: String): Drawable? =
             apps.firstOrNull { it.component.packageName == packageName && it.user == Process.myUserHandle() && it.shortcut == null }?.icon
+
+        /**
+         * Takes the event (or birthday) with [key] ([App.eventKey]) out of the list, not out of the calendar, and tells
+         * the Swatchy ([HomeEntriesProvider]); the events dismissed before today are forgotten.
+         */
+        fun dismissEvent(context: Context, key: String) {
+            val today = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }.timeInMillis
+            val kept = context.prefs().getStringSet(PREF_DISMISSED_EVENTS, emptySet())!!
+                .filter { (it.substringAfter('|').toLongOrNull() ?: 0L) >= today }.toSet()
+            context.prefs().edit { putStringSet(PREF_DISMISSED_EVENTS, kept + key) }
+            HomeEntriesProvider.changed(context)
+        }
 
         /** called on the main thread when the list of apps changes, set by the launcher mode */
         private var onAppsChanged: (() -> Unit)? = null
