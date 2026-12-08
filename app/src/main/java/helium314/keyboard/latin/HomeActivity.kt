@@ -251,7 +251,21 @@ class HomeActivity : Activity() {
     /** the search text the list was last shown for, null to show the next list from the bottom */
     private var shownQuery: String? = null
 
+    /**
+     * Until when (uptime) the list keeps its order after an entry is opened: the entry used goes to the recent ones, and
+     * moving it away while its app opens looks like it runs from the finger. Back on the home screen, the new order shows.
+     */
+    private var frozenUntil = 0L
+
+    /** opens [app] from the list, which stays as it is meanwhile, but for an entry that keeps the list open */
+    private fun open(mode: AppLauncherMode, app: AppLauncherMode.App) {
+        if (!app.staysOpen) frozenUntil = SystemClock.uptimeMillis() + FROZEN_MS
+        mode.open(app)
+    }
+
     private fun render(mode: AppLauncherMode, results: List<AppLauncherMode.App>) {
+        // an empty list goes on: a message or a panel takes its place
+        if (results.isNotEmpty() && SystemClock.uptimeMillis() < frozenUntil) return
         this.mode = mode
         this.results = results
         adapter.notifyDataSetChanged()
@@ -323,7 +337,7 @@ class HomeActivity : Activity() {
             val news = listOfNotNull(app.birthday, unread).joinToString(" · ").ifEmpty { null }
             holder.tags.text = news ?: mode.highlighted(under, Color.WHITE)
             holder.tags.visibility = if (news == null && under.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
-            holder.row.setOnClickListener { mode.open(app) }
+            holder.row.setOnClickListener { open(mode, app) }
             holder.row.setOnLongClickListener { mode.showActions(app); true }
             holder.actions.removeAllViews()
             val dp = resources.displayMetrics.density
@@ -332,7 +346,7 @@ class HomeActivity : Activity() {
                     setImageDrawable(mode.iconOf(action))
                     contentDescription = action.label
                     setPadding((6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt())
-                    setOnClickListener { mode.open(action) }
+                    setOnClickListener { open(mode, action) }
                 }, LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()).apply { marginStart = (6 * dp).toInt() })
             }
             val notification = app.notification?.takeIf { it.packageName in LauncherNotificationService.actionApps.get(this@HomeActivity) }
@@ -386,6 +400,7 @@ class HomeActivity : Activity() {
         super.onResume()
         instance = this
         shownQuery = null
+        frozenUntil = 0
         stopEditing()
         field.text.clear()
         followKeyboard()
@@ -454,6 +469,8 @@ class HomeActivity : Activity() {
     companion object {
         /** how long a tapped button of a notification shows as done */
         private const val ACTION_DONE_MS = 5000L
+        /** the most the list keeps its order after an entry is opened, when no app comes to the front */
+        private const val FROZEN_MS = 3000L
         private const val PRIVATE_IME_OPTIONS = "helium314.keyboard.home"
         private var instance: HomeActivity? = null
         /** the request code of [withPermission] (0 is the calendar) */

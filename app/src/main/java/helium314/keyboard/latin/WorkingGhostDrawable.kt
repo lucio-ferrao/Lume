@@ -16,11 +16,11 @@ import androidx.core.graphics.PathParser
  * The ghost of Termarchy (its icon, the crown of Keyarchy at its base) with the line of its eyes blinking like a cursor,
  * in [color]: the icon of a Termarchy pane whose agent is working, as Termarchy shows it. The blinking counts from
  * [startedAt] (wall-clock millis, when the agent started working), so ghosts of tasks started apart do not blink
- * together. It runs only while it is visible.
+ * together. It runs only while it is visible. Without [blinks], the eyes stay: the ghost of a pane that finished.
  */
-class WorkingGhostDrawable(color: Int, val startedAt: Long) : Drawable(), Animatable, Runnable {
+class WorkingGhostDrawable(val color: Int, val startedAt: Long, val blinks: Boolean = true) : Drawable(), Animatable, Runnable {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color
+        this.color = this@WorkingGhostDrawable.color
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
@@ -57,7 +57,7 @@ class WorkingGhostDrawable(color: Int, val startedAt: Long) : Drawable(), Animat
     }
 
     override fun start() {
-        if (running) return
+        if (running || !blinks) return
         running = true
         scheduleSelf(this, advance())
         invalidateSelf()

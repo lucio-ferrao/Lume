@@ -610,12 +610,6 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             return listOf(App("play|${app.key}", "play://${app.kissId}", context.getString(R.string.launcher_play_player, app.label),
                 app.component, app.user, icon, null, emptyList(), staysOpen = true, run = { playPlayer(SPOTIFY) }))
         }
-        if (app.shortcut?.agent?.claudeUrl != null) {
-            val termarchy = appOf(app) ?: return emptyList()
-            return listOf(App("termarchy|${app.key}", "termarchy://${app.kissId}",
-                context.getString(R.string.launcher_open_in_termarchy, app.label), app.component, app.user, termarchy.icon,
-                null, emptyList(), run = { startShortcut(app); recordUse(app) }))
-        }
         if (app.whatsAppDataId == null && app.contactId == null) return emptyList()
         val (number, address, contactId) = app.contactId?.let { contactData(it) } ?: run {
             val (numbers, addresses, contactIds) = contactDetails
@@ -686,7 +680,8 @@ class AppLauncherMode(private val context: Context) : StripSearch {
 
     /**
      * The contacts of the accounts turned on in "Contact accounts" that match the search, after the apps; none without
-     * a search, and not those in the list already (the starred ones with WhatsApp).
+     * a search (those opened from here are then among the apps, [list]), and not those in the list already (the starred
+     * ones with WhatsApp).
      */
     private fun contactResults(): List<App> {
         if (query.isBlank()) return emptyList()
@@ -742,7 +737,11 @@ class AppLauncherMode(private val context: Context) : StripSearch {
     private fun list(): List<App> {
         // messages that arrived while the mode was closed (before the apps were loaded, for instance) count too
         if (bump(context, LauncherNotificationService.entries())) lastUsed = readTimes(context, PREF_LAST_USED)
-        val ranked = chosenFirst(withNotifications(alternativesFirst(withSettings(filter(apps, query.toString(), counts, lastUsed, dismissedRecent, byId = true))),
+        // without search text, the contacts of the accounts opened from here come with the apps by their use, until one is
+        // dismissed from the recent ones
+        val usedContacts = if (query.isBlank()) accountContacts.filter { (lastUsed[it.key] ?: 0L) > (dismissedRecent[it.key] ?: 0L) }
+            else emptyList()
+        val ranked = chosenFirst(withNotifications(alternativesFirst(withSettings(filter(apps + usedContacts, query.toString(), counts, lastUsed, dismissedRecent, byId = true))),
             normalize(query.toString().trim())) + contactResults())
         return withDayEntries(withEvents(listOfNotNull(urlEntry(), privateSpaceEntry()) + patternEntries() + withPlayers(ranked)))
     }
@@ -822,17 +821,24 @@ class AppLauncherMode(private val context: Context) : StripSearch {
     /**
      * Shows the icon of a result in [view]: for a person typing in MatriX, its icon with the crown moving; for a
      * Termarchy pane whose agent is working (not one waiting for input), the ghost of Termarchy blinking in [color]
-     * instead, as Termarchy shows it, or the spinner of Claude Code for a skiff session with Claude (opened in Claude);
-     * such a session that finished unseen has the icon of the Claude app.
+     * instead, as Termarchy shows it, or the spinner of Claude Code for a skiff session with Claude; such a session that
+     * finished unseen has the ghost still, in green, and one with a question, in red (the colors of skiff), to be noticed.
      */
     fun showIcon(view: ImageView, app: App, color: Int) {
         if (app.element != null && roomOf(app) in typingRooms) {
             if (view.drawable !is TypingBubbleDrawable) view.setImageDrawable(TypingBubbleDrawable(color).also { it.start() })
             return
         }
-        if (app.shortcut?.agent?.let { it.claudeUrl != null && it.status == "done" } == true) {
-            val claude = apps.firstOrNull { it.component.packageName == CLAUDE_PACKAGE && it.shortcut == null && it.user == Process.myUserHandle() }
-            return view.setImageDrawable(claude?.icon ?: iconOf(app))
+        val waiting = app.shortcut?.agent?.takeIf { it.claudeUrl != null }?.let {
+            when (it.status) {
+                "done" -> READY_GREEN
+                "blocked" -> ASKING_RED
+                else -> null
+            }
+        }
+        if (waiting != null) {
+            if ((view.drawable as? WorkingGhostDrawable)?.let { !it.blinks && it.color == waiting } == true) return
+            return view.setImageDrawable(WorkingGhostDrawable(waiting, 0, blinks = false))
         }
         val shortcut = app.shortcut?.takeIf { it.agent?.status == "working" }
             ?: return view.setImageDrawable(iconOf(app))
@@ -988,12 +994,6 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         app.notification?.let {
             it.open()
             stop()
-            return
-        }
-        // a skiff session with Claude: its conversation in the Claude app (in Termarchy by the icon at its right)
-        app.shortcut?.agent?.claudeUrl?.let { url ->
-            recordUse(app)
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(CLAUDE_PACKAGE))
             return
         }
         // a person with a message: the chat where it came (WhatsApp or Element), with the message box tapped; a session of
@@ -1941,7 +1941,9 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         /** the end of the id of WhatsApp of a person in their WhatsApp row (data1), after the phone number */
         private const val WHATSAPP_USER_SUFFIX = "@s.whatsapp.net"
         /** the Claude app, where a claude.ai link of a Claude Code conversation opens it */
-        private const val CLAUDE_PACKAGE = "com.anthropic.claude"
+        /** the colors of skiff for a session with Claude that finished unseen, and for one with a question */
+        private const val READY_GREEN = 0xFF94E2D5.toInt()
+        private const val ASKING_RED = 0xFFF38BA8.toInt()
         /** the Matrix ids of the contacts, by KISS id, for the saved list */
         private const val CONTACT_MATRIX_FILE = "matrix-contactos.json"
         /** a field of a Google contact with a label of one's own: the value in data1, the label in data2 */
