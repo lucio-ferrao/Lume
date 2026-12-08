@@ -94,8 +94,9 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
 
         // what was chosen before for the typed word (CorrectionMemory) comes first and is the autocorrection; when the
         // typed word itself was kept, it is not autocorrected. Another word chosen for a valid one (e -> É, comi -> comigo)
-        // depended on what was being written, and a word that is none kept (nao: an autocorrection undone by a backspace
-        // meant for the space) was mostly by accident: both are forgotten.
+        // depended on what was being written, and a word that is none kept (an autocorrection undone by a backspace meant
+        // for the space) was mostly by accident: both are forgotten. So is a word kept that the dictionary corrects by rule
+        // (nao -> não), unless the user said so in the strip.
         val typedWordIsValid by lazy {
             mDictionaryFacilitator.isValidSpellingWord(typedWordString)
                 || mDictionaryFacilitator.isValidSpellingWord(typedWordString.lowercase(mDictionaryFacilitator.mainLocale))
@@ -103,7 +104,11 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val choice = if (resultsArePredictions) null
             else CorrectionMemory.choiceFor(typedWordString)
                 ?.takeIf { remembered ->
-                    if (!remembered.deliberate && remembered.word.equals(typedWordString, ignoreCase = true) != typedWordIsValid) {
+                    val keepsTyped = remembered.word.equals(typedWordString, ignoreCase = true)
+                    val correctedByRule = keepsTyped && !remembered.explicit && suggestionsContainer.any {
+                        it.isKindOf(SuggestedWordInfo.KIND_WHITELIST) && !it.mWord.equals(typedWordString, ignoreCase = true)
+                    }
+                    if (correctedByRule || (!remembered.deliberate && keepsTyped != typedWordIsValid)) {
                         CorrectionMemory.forget(typedWordString)
                         false
                     } else true

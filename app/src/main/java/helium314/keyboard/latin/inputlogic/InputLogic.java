@@ -362,8 +362,8 @@ public final class InputLogic {
             return inputTransaction;
         }
 
-        // the suggestion picked for what is typed, when it is not a word (a typo, or a word not finished), comes first the next
-        // time; for a word, another one picked depends on what is being written (e -> É), so it is not remembered
+        // the suggestion picked for what is typed, when it is not a word (a typo), comes first once picked twice (CorrectionMemory);
+        // for a word, another one picked depends on what is being written (e -> É), so it is not remembered
         if (remembersChoices(settingsValues) && mWordComposer.isComposingWord() && !mWordComposer.isBatchMode()
                 && !suggestionInfo.isEmoji() && !suggestionInfo.isKindOf(SuggestedWordInfo.KIND_APP_DEFINED)
                 && !isValidWord(mWordComposer.getTypedWord()))
@@ -1762,6 +1762,10 @@ public final class InputLogic {
             if (!settingsValues.mIncognitoModeEnabled) mTerminalVocabulary.learn(word);
             return;
         }
+        // a letter alone that is no word (h, s) and what the dictionary corrects by rule (nao -> não) are typos, not
+        // words to learn
+        if ((word.codePointCount(0, word.length()) == 1 && !isValidWord(word)) || isCorrectedByRule(word))
+            return;
         if (settingsValues.mIncognitoModeEnabled) {
             // don't add to history, but still adjust confidences
             // otherwise incognito input fields can be very annoying when the wrong language is active
@@ -1779,6 +1783,17 @@ public final class InputLogic {
         final int timeStampInSeconds = (int)TimeUnit.MILLISECONDS.toSeconds(System.currentTimeMillis());
         mDictionaryFacilitator.addToUserHistory(word, wasAutoCapitalized, ngramContext,
                 timeStampInSeconds, settingsValues.mBlockPotentiallyOffensive);
+    }
+
+    /** whether the suggestions for [word], typed, have a shortcut of the dictionary to another word (nao -> não) */
+    private boolean isCorrectedByRule(final String word) {
+        final SuggestedWords suggestions = mSuggestedWords;
+        if (suggestions.mTypedWordInfo == null || !word.equalsIgnoreCase(suggestions.mTypedWordInfo.mWord)) return false;
+        for (int i = 0; i < suggestions.size(); i++) {
+            final SuggestedWordInfo info = suggestions.getInfo(i);
+            if (info.isKindOf(SuggestedWordInfo.KIND_WHITELIST) && !info.mWord.equalsIgnoreCase(word)) return true;
+        }
+        return false;
     }
 
     private void addToHistoryIfEmoji(final String text, final SettingsValues settingsValues) {
@@ -2072,8 +2087,8 @@ public final class InputLogic {
         if (!TextUtils.isEmpty(committedWord)) {
             unlearnWord(committedWordString, inputTransaction.getSettingsValues(), DictionaryFacilitator.UnlearnEvent.REVERT);
         }
-        // an autocorrection of a word undone: the typed word is kept, and not autocorrected the next time; for what is not a
-        // word (nao), the backspace was most likely meant for the space after the correction
+        // an autocorrection of a word undone: the typed word is kept, and not autocorrected once this happened twice; for
+        // what is not a word, the backspace was most likely meant for the space after the correction
         if (remembersChoices(inputTransaction.getSettingsValues()) && !TextUtils.equals(originallyTypedWord, committedWord)
                 && isValidWord(originallyTypedWord.toString()))
             CorrectionMemory.INSTANCE.remember(originallyTypedWord.toString(), originallyTypedWord.toString());

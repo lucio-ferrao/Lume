@@ -382,7 +382,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 NOT_SUGGEST -> removeSuggestion(wordView)
-                NOT_CORRECT -> CorrectionMemory.remember(typed, typed, deliberate = true)
+                NOT_CORRECT -> CorrectionMemory.rememberNow(typed, typed)
                 FORGET -> CorrectionMemory.forget(typed)
                 SOURCE -> showSourceDict(wordView)
             }

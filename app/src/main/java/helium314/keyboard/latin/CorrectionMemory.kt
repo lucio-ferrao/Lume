@@ -10,38 +10,82 @@ import java.util.Locale
 /**
  * What was chosen for what was typed: a suggestion picked in the strip (also when correcting a word later, with the
  * cursor in it), or the typed word itself, kept by undoing its autocorrection. The next time the same is typed, the
- * choice comes first and is the autocorrection; when the typed word was kept, it is not autocorrected. The last choice
- * wins, from the first time. A deliberate one (an autocorrection corrected afterwards, or "don't correct" in the strip)
- * is never forgotten by the keyboard on its own. Not in incognito mode or without personalized suggestions (the callers
- * check). Kept in device protected storage, as typing works before the first unlock too.
+ * choice comes first and is the autocorrection; when the typed word was kept, it is not autocorrected. A choice counts
+ * once it is made twice (the same word chosen for the same typed text): one alone is often by accident, a backspace
+ * meant for the space after an autocorrection. A longer word that only goes on with what is typed (brasil ->
+ * brasileiro) completes it, which the dictionary does anyway: it is no correction. A deliberate one (an autocorrection
+ * corrected afterwards) is never forgotten by the keyboard on its own, and one told by the user ("don't correct" in the
+ * strip, [rememberNow]) counts at once and is forgotten only by the user. Not in incognito mode or without personalized
+ * suggestions (the callers check). Kept in device protected storage, as typing works before the first unlock too.
  */
 object CorrectionMemory {
     private const val FILE = "correction_memory"
+    private const val PENDING_FILE = "correction_memory_pending"
     private const val MAX_CHOICES = 2000
+    private const val RULE = 0
+    private const val DELIBERATE = 1
+    private const val EXPLICIT = 2
     private var prefs: SharedPreferences? = null
+    /** the choices made once: typed text -> "time, chosen" */
+    private var pending: SharedPreferences? = null
 
-    /** a choice: [word] as chosen, whether it was capitalized because the typed word was, and whether [deliberate] */
-    class Choice(val typed: String, val word: String, val capitalizedLikeTyped: Boolean, val time: Long, val deliberate: Boolean)
+    /**
+     * a choice: [word] as chosen, whether it was capitalized because the typed word was, whether [deliberate], and
+     * whether [explicit] (told by the user)
+     */
+    class Choice(val typed: String, val word: String, val capitalizedLikeTyped: Boolean, val time: Long,
+                 val deliberate: Boolean, val explicit: Boolean)
 
     fun init(context: Context) {
-        if (prefs == null)
-            prefs = context.createDeviceProtectedStorageContext().getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        if (prefs == null) {
+            val storage = context.createDeviceProtectedStorageContext()
+            prefs = storage.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            pending = storage.getSharedPreferences(PENDING_FILE, Context.MODE_PRIVATE)
+        }
     }
 
+    /** [chosen] for [typed]: it counts from the second time ([deliberate] then, if so this time) */
     @Synchronized
     @JvmOverloads
     fun remember(typed: String, chosen: String, deliberate: Boolean = false) {
-        val prefs = prefs ?: return
+        val pending = pending ?: return
         if (typed.isBlank() || chosen.isBlank() || typed.any { it.isWhitespace() }) return
+        if (chosen.length > typed.length && plain(chosen).startsWith(plain(typed))) return
+        val before = pending.getString(key(typed), null)?.substringAfter('\t')
+        if (before != null && before.equals(chosen, ignoreCase = true)) {
+            pending.edit { remove(key(typed)) }
+            store(typed, chosen, if (deliberate) DELIBERATE else RULE)
+        } else {
+            pending.edit {
+                trim(pending, this)
+                putString(key(typed), "${System.currentTimeMillis()}\t$chosen")
+            }
+        }
+    }
+
+    /** [chosen] for [typed], told by the user: it counts at once */
+    @Synchronized
+    fun rememberNow(typed: String, chosen: String) {
+        if (typed.isBlank() || chosen.isBlank() || typed.any { it.isWhitespace() }) return
+        pending?.edit { remove(key(typed)) }
+        store(typed, chosen, EXPLICIT)
+    }
+
+    private fun store(typed: String, chosen: String, kind: Int) {
+        val prefs = prefs ?: return
         val capitalizedLikeTyped = typed.first().isUpperCase() && chosen.first().isUpperCase()
         prefs.edit {
-            val all = prefs.all
-            // the oldest tenth goes when full
-            if (all.size >= MAX_CHOICES)
-                all.mapNotNull { (key, value) -> (value as? String)?.let { key to it.substringBefore('\t').toLongOrNull() } }
-                    .sortedBy { it.second }.take(MAX_CHOICES / 10).forEach { remove(it.first) }
-            putString(key(typed), "${System.currentTimeMillis()}\t${if (capitalizedLikeTyped) 1 else 0}\t${if (deliberate) 1 else 0}\t$chosen")
+            trim(prefs, this)
+            putString(key(typed), "${System.currentTimeMillis()}\t${if (capitalizedLikeTyped) 1 else 0}\t$kind\t$chosen")
         }
+    }
+
+    /** the oldest tenth goes when full */
+    private fun trim(prefs: SharedPreferences, editor: SharedPreferences.Editor) {
+        val all = prefs.all
+        if (all.size < MAX_CHOICES) return
+        all.mapNotNull { (key, value) -> (value as? String)?.let { key to it.substringBefore('\t').toLongOrNull() } }
+            .sortedBy { it.second }.take(MAX_CHOICES / 10).forEach { editor.remove(it.first) }
     }
 
     /** the choice made last for [typed], with the word in the case of [typed] at its first letter, or null */
@@ -50,7 +94,8 @@ object CorrectionMemory {
         if (typed.isEmpty()) return null
         val choice = parse(key(typed), prefs?.getString(key(typed), null) ?: return null) ?: return null
         if (!choice.capitalizedLikeTyped || !typed.first().isLowerCase()) return choice
-        return Choice(choice.typed, choice.word.replaceFirstChar { it.lowercase(Locale.ROOT) }, false, choice.time, choice.deliberate)
+        return Choice(choice.typed, choice.word.replaceFirstChar { it.lowercase(Locale.ROOT) }, false, choice.time,
+            choice.deliberate, choice.explicit)
     }
 
     /** all the choices, the newest first */
@@ -60,10 +105,16 @@ object CorrectionMemory {
         .sortedByDescending { it.time }
 
     @Synchronized
-    fun forget(typed: String) = prefs?.edit { remove(key(typed)) }
+    fun forget(typed: String) {
+        prefs?.edit { remove(key(typed)) }
+        pending?.edit { remove(key(typed)) }
+    }
 
     @Synchronized
-    fun clear() = prefs?.edit { clear() }
+    fun clear() {
+        prefs?.edit { clear() }
+        pending?.edit { clear() }
+    }
 
     /**
      * Whether [word] can be what [typed] meant: it completes it, or differs in few letters (a third of the longer,
@@ -95,12 +146,13 @@ object CorrectionMemory {
 
     private fun key(typed: String) = typed.lowercase(Locale.ROOT)
 
-    /** time, capitalized like typed, deliberate (missing in those remembered before it was kept), chosen */
+    /** time, capitalized like typed, kind (missing in those remembered before it was kept), chosen */
     private fun parse(typed: String, value: String): Choice? {
         val parts = value.split('\t', limit = 4)
         return when (parts.size) {
-            3 -> Choice(typed, parts[2], parts[1] == "1", parts[0].toLongOrNull() ?: 0, false)
-            4 -> Choice(typed, parts[3], parts[1] == "1", parts[0].toLongOrNull() ?: 0, parts[2] == "1")
+            3 -> Choice(typed, parts[2], parts[1] == "1", parts[0].toLongOrNull() ?: 0, false, false)
+            4 -> Choice(typed, parts[3], parts[1] == "1", parts[0].toLongOrNull() ?: 0,
+                parts[2] != RULE.toString(), parts[2] == EXPLICIT.toString())
             else -> null
         }
     }
