@@ -11,11 +11,11 @@ import java.util.Locale
  * What was chosen for what was typed: a suggestion picked in the strip (also when correcting a word later, with the
  * cursor in it), or the typed word itself, kept by undoing its autocorrection. The next time the same is typed, the
  * choice comes first and is the autocorrection; when the typed word was kept, it is not autocorrected. A choice counts
- * once it is made twice (the same word chosen for the same typed text): one alone is often by accident, a backspace
- * meant for the space after an autocorrection. A longer word that only goes on with what is typed (brasil ->
- * brasileiro) completes it, which the dictionary does anyway: it is no correction. A deliberate one (an autocorrection
- * corrected afterwards) is never forgotten by the keyboard on its own, and one told by the user ("don't correct" in the
- * strip, [rememberNow]) counts at once and is forgotten only by the user. Not in incognito mode or without personalized
+ * at once, but an autocorrection undone ([rememberIfRepeated]): that one counts when it happens twice, as one alone is
+ * often by accident, a backspace meant for the space after the autocorrection. A longer word that only goes on with
+ * what is typed (brasil -> brasileiro) completes it, which the dictionary does anyway: it is no correction. A deliberate
+ * one (an autocorrection corrected afterwards) is never forgotten by the keyboard on its own, and one told by the user
+ * ("don't correct" in the strip, [rememberNow]) is forgotten only by the user. Not in incognito mode or without personalized
  * suggestions (the callers check). Kept in device protected storage, as typing works before the first unlock too.
  */
 object CorrectionMemory {
@@ -44,13 +44,22 @@ object CorrectionMemory {
         }
     }
 
-    /** [chosen] for [typed]: it counts from the second time ([deliberate] then, if so this time) */
+    /** [chosen] for [typed]: it counts at once */
     @Synchronized
     @JvmOverloads
     fun remember(typed: String, chosen: String, deliberate: Boolean = false) {
-        val pending = pending ?: return
         if (typed.isBlank() || chosen.isBlank() || typed.any { it.isWhitespace() }) return
         if (chosen.length > typed.length && plain(chosen).startsWith(plain(typed))) return
+        pending?.edit { remove(key(typed)) }
+        store(typed, chosen, if (deliberate) DELIBERATE else RULE)
+    }
+
+    /** [chosen] for [typed], from what may be by accident: it counts from the second time ([deliberate] then, if so) */
+    @Synchronized
+    @JvmOverloads
+    fun rememberIfRepeated(typed: String, chosen: String, deliberate: Boolean = false) {
+        val pending = pending ?: return
+        if (typed.isBlank() || chosen.isBlank() || typed.any { it.isWhitespace() }) return
         val before = pending.getString(key(typed), null)?.substringAfter('\t')
         if (before != null && before.equals(chosen, ignoreCase = true)) {
             pending.edit { remove(key(typed)) }
