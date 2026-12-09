@@ -42,17 +42,19 @@ class LauncherNotificationService : NotificationListenerService() {
         val smallIcon: Icon? get() = notification.smallIcon
 
         /**
-         * the name by its icon with the screen off ([NotificationIcons]) and on the background of the Swatchy watch: the
-         * name of a group chat whole; else the first name of the title ("Marta Sales" → "Marta", "~Paula Costa" →
-         * "Paula"), whole if it has less than [SHORT_NAME_LETTERS] letters or no letter at all (a phone number); the
-         * name of the app, without a title
+         * the name by its icon with the screen off ([NotificationIcons]) and on the background of the Swatchy watch, from
+         * the title up to ": " (Element's and MatriX's title is "conversation: sender", "Paula: Paula" in a one-to-one
+         * chat): the name of a group chat whole; else the first name ("Marta Sales" → "Marta", "~Paula Costa" →
+         * "Paula"), with the beginning of the next name if more than one contact has that first name ("Ana So",
+         * [RepeatedFirstNames]), whole if it has less than [SHORT_NAME_LETTERS] letters or no letter at all (a phone
+         * number); the name of the app, without a title
          */
         fun shortName(context: Context): String {
-            val name = title.trim().trimStart('~').trim()
+            val name = title.substringBefore(": ").trim().trimStart('~').trim()
             return when {
                 name.isEmpty() -> appName(context, packageName)
                 isGroup || name.count { it.isLetter() } < SHORT_NAME_LETTERS -> name
-                else -> name.split(Regex("\\s+"), 2)[0]
+                else -> RepeatedFirstNames.short(context, name)
             }
         }
 
