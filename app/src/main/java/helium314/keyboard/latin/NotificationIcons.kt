@@ -27,7 +27,6 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.prefs
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -155,9 +154,10 @@ class NotificationIcons(private val service: AccessibilityService) {
     /**
      * The notifications around the fingerprint sensor, as on the background of the Swatchy watch: an icon each (that of
      * the status bar), side by side in an arc centred at 12 o'clock, from the newest clockwise; the short name of each
-     * outside its icon, small, in an arc and always upright (in the lower half it reads from left to right, with the
-     * letters towards the middle), the icon turned with it. The icons darken as the notifications get older ([tone]);
-     * the names stay white. A name that doesn't fit shrinks to [NAME_MIN_DP], then is cut between words with "…".
+     * outside its icon, small, in an arc; both always with their top towards the edge and their foot towards the
+     * middle (upside down in the lower half, as the Lúcio asked). The icons darken as the notifications get older
+     * ([tone]); the names stay white. A name that doesn't fit shrinks to [NAME_MIN_DP], then is cut between words with
+     * "…".
      */
     private class Ring(context: Context, private val density: Float) : View(context) {
         class Item(val icon: Drawable?, val name: String, val time: Long)
@@ -176,26 +176,24 @@ class NotificationIcons(private val service: AccessibilityService) {
             val half = (ICON_DP * density / 2).roundToInt()
             for ((i, item) in items.withIndex()) {
                 val degrees = (i - (items.size - 1) / 2.0) * STEP_DEGREES
-                val lower = abs(degrees) > 90
                 val x = cx + r * sin(Math.toRadians(degrees)).toFloat()
                 val y = cy - r * cos(Math.toRadians(degrees)).toFloat()
                 item.icon?.mutate()?.run {
                     setTint(tone(now - item.time))
                     setBounds(x.roundToInt() - half, y.roundToInt() - half, x.roundToInt() + half, y.roundToInt() + half)
                     canvas.save()
-                    // at the top with its top towards the edge, at the bottom towards the middle, as the name
-                    canvas.rotate((if (lower) degrees - 180 else degrees).toFloat(), x, y)
+                    // with its top towards the edge, as the name
+                    canvas.rotate(degrees.toFloat(), x, y)
                     draw(canvas)
                     canvas.restore()
                 }
                 val name = fit(item.name.replace(Regex("\\s+"), " ").trim())
                 if (name.isEmpty()) continue
-                // half a circle centred on the icon (Android's angles start at 3 o'clock), clockwise at the top and the
-                // other way at the bottom, for the letters to stand up; the name in the middle of it
-                val rn = (if (lower) NAME_LOWER_RADIUS_DP else NAME_UPPER_RADIUS_DP) * density
+                // half a circle centred on the icon (Android's angles start at 3 o'clock), clockwise, with the letters
+                // towards the edge; the name in the middle of it
+                val rn = NAME_RADIUS_DP * density
                 val arc = Path().apply {
-                    addArc(RectF(cx - rn, cy - rn, cx + rn, cy + rn), (degrees - 90 + if (lower) 90 else -90).toFloat(),
-                        if (lower) -180f else 180f)
+                    addArc(RectF(cx - rn, cy - rn, cx + rn, cy + rn), (degrees - 180).toFloat(), 180f)
                 }
                 canvas.drawTextOnPath(name, arc, 0f, 0f, text)
             }
@@ -234,17 +232,13 @@ class NotificationIcons(private val service: AccessibilityService) {
             const val ICONS_RADIUS_DP = 70f
             /** degrees between two icons in a row */
             const val STEP_DEGREES = 40.0
-            /**
-             * the baseline of the names: at the top the letters grow towards the edge, a few dp from the icons; at the
-             * bottom they grow towards the middle, so the baseline is further out
-             */
-            const val NAME_UPPER_RADIUS_DP = 86f
-            const val NAME_LOWER_RADIUS_DP = 95f
+            /** the baseline of the names, a few dp from the icons: the letters grow towards the edge */
+            const val NAME_RADIUS_DP = 86f
             const val NAME_DP = 12f
             const val NAME_MIN_DP = 10f
             /** along the arc: this way it doesn't touch the names of the icons next to it */
             const val NAME_WIDTH_DP = 52f
-            /** the side of the view, with room for the names of the lower half */
+            /** the side of the view, with room for the names around the icons */
             const val SIDE_DP = 210
             val AGES_MS = longArrayOf(15 * 60_000L, 60 * 60_000L)
             val TONES = intArrayOf(255, 170, 85)
