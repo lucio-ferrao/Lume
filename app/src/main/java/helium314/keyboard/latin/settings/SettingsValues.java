@@ -122,7 +122,6 @@ public class SettingsValues {
     public final int mLearningThreshold;
     public final boolean mUseContactsDictionary;
     public final boolean mVoiceInKeyboard;
-    public final boolean mVoiceOffline;
     public final boolean mUseAppsDictionary;
     public final boolean mCustomNavBarColor;
     public final float mKeyboardHeightScale;
@@ -312,7 +311,6 @@ public class SettingsValues {
         mUseContactsDictionary = SettingsValues.readUseContactsEnabled(prefs, context);
         mVoiceInKeyboard = prefs.getBoolean(Settings.PREF_VOICE_IN_KEYBOARD, Defaults.PREF_VOICE_IN_KEYBOARD)
                 && PermissionsUtil.checkAllPermissionsGranted(context, Manifest.permission.RECORD_AUDIO);
-        mVoiceOffline = prefs.getBoolean(Settings.PREF_VOICE_OFFLINE, Defaults.PREF_VOICE_OFFLINE);
         mUseAppsDictionary = prefs.getBoolean(Settings.PREF_USE_APPS, Defaults.PREF_USE_APPS);
         mCustomNavBarColor = prefs.getBoolean(Settings.PREF_NAVBAR_COLOR, Defaults.PREF_NAVBAR_COLOR);
         mKeyGapScale = Settings.readKeyGapScale(prefs, isLandscape, isFolded);

@@ -100,19 +100,6 @@
     <string name="notification_icons_summary">With the screen off, a black screen with the icon of Keyarchy on the fingerprint sensor and the white icons of the apps that have a notification that is not silent at the top left, as in the status bar. Needs the accessibility service of Keyarchy.</string>
     <!-- Shown on the space bar while dictating -->
     <!-- Shown when dictation fails because the microphone permission is missing -->
-    <!-- Option to dictate with the Parakeet model on the phone instead of the system speech recognition. -->
-    <string name="voice_offline">Offline dictation (Parakeet)</string>
-    <!-- Description for the "offline dictation" option. -->
-    <string name="voice_offline_summary">Recognize the speech on the phone with the Parakeet model, without the network, when the model is on the phone. The text comes at each pause.</string>
-    <!-- Shown when offline dictation fails, with the reason. -->
-    <string name="voice_offline_error">Offline dictation failed: %s</string>
-    <!-- Setting to download the model of offline dictation, with its state as description. -->
-    <string name="voice_offline_model">Model of offline dictation</string>
-    <string name="voice_offline_model_present">On the phone</string>
-    <string name="voice_offline_model_missing">Missing: tap to download it (about 670 MB)</string>
-    <string name="voice_offline_model_downloading">Downloading: %d %%</string>
-    <string name="voice_offline_model_failed">Download failed: %s. Tap to try again</string>
-    <string name="voice_offline_model_address">Address of the folder with the files of the model</string>
     <string name="voice_in_keyboard_no_permission">Voice input needs the microphone permission</string>
     <!-- Shown when dictation fails, %d is the error code of the speech recognizer -->
     <string name="voice_in_keyboard_error">Voice input error (%d)</string>

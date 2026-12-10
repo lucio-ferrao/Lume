@@ -21,15 +21,6 @@
     <string name="settings_system_default">"Predef. do sistema"</string>
     <string name="use_contacts_dict_summary">Usar nomes dos Contactos para sugestões e correções</string>
     <string name="voice_in_keyboard">Ditado dentro do teclado</string>
-    <string name="voice_offline">Ditado offline (Parakeet)</string>
-    <string name="voice_offline_summary">Reconhecer a voz no telemóvel com o modelo Parakeet, sem rede, quando o modelo está no telemóvel. O texto aparece a cada pausa.</string>
-    <string name="voice_offline_error">O ditado offline falhou: %s</string>
-    <string name="voice_offline_model">Modelo do ditado offline</string>
-    <string name="voice_offline_model_present">No telemóvel</string>
-    <string name="voice_offline_model_missing">Em falta: toca para o descarregar (cerca de 670 MB)</string>
-    <string name="voice_offline_model_downloading">A descarregar: %d %%</string>
-    <string name="voice_offline_model_failed">A transferência falhou: %s. Toca para tentar de novo</string>
-    <string name="voice_offline_model_address">Endereço da pasta com os ficheiros do modelo</string>
     <string name="voice_in_keyboard_summary">Toque longo na barra de espaços (ou a tecla de voz) para ditar com o reconhecimento de voz do sistema sem trocar de teclado. Toque no espaço para parar. Precisa da permissão do microfone.</string>
     <string name="notification_icons">Notificações com o ecrã apagado</string>
     <string name="notification_icons_summary">Com o ecrã apagado, o ecrã fica preto, com o ícone do Keyarchy sobre o sensor da impressão digital e os ícones a branco das apps que têm notificações não silenciosas no canto superior esquerdo, como na barra de estado. Precisa do serviço de acessibilidade do Keyarchy.</string>
