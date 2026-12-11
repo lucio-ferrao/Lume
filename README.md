@@ -1,5 +1,5 @@
-# Keyarchy
-Keyarchy is an Android keyboard that is also the home screen: a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) where the suggestion strip doubles as an app launcher, and the home screen is a list of apps, chats, notifications and events searched from the keyboard.
+# Lume
+Lume is an Android keyboard that is also the home screen: a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard) where the suggestion strip doubles as an app launcher, and the home screen is a list of apps, chats, notifications and events searched from the keyboard.
 It was called Homekey until November 2026.
 Like HeliBoard, it does not use the internet permission: everything stays on the phone (dictation goes through the speech recognizer of the system).
 
@@ -16,7 +16,7 @@ It is a personal project, made for one phone (a Pixel 8 Pro) and Portuguese (Por
 - [Credits](#credits)
 
 # Launcher mode
-The Keyarchy icon at the left of the suggestion strip turns the suggestion strip into a search: the keys type into it instead of the app, and the icon (now turned a quarter) or a tap in the app leaves it. A long press on the icon goes to the home screen; the settings are an entry of the list ("Keyarchy Settings").
+The Lume icon at the left of the suggestion strip turns the suggestion strip into a search: the keys type into it instead of the app, and the icon (now turned a quarter) or a tap in the app leaves it. A long press on the icon goes to the home screen; the settings are an entry of the list ("Lume Settings").
 
 - Apps of the main profile, the work profile and the private space; an app of a locked private space unlocks it first and opens once it is unlocked
 - Monochrome icons in the text color (themed layer, or the icon reduced to two shades with its background removed), cached between sessions
@@ -24,12 +24,12 @@ The Keyarchy icon at the left of the suggestion strip turns the suggestion strip
 - Names and tags, imported from the [KISS launcher](https://kisslauncher.com/) export or set on the home screen, searched like the app names
 - Order by recent use (without a search, notifications among the rest by when they came), and the result last chosen for the same text goes first
 - Chats of starred contacts with WhatsApp (the star on the contact that has WhatsApp's entry, linked if Android split it): WhatsApp, or Element X (or MatriX, its fork) with the room or person set for the contact; the message box is tapped once the chat opens, so the keyboard stays; while MatriX syncs, the icon of a person typing there moves the crown in its bubble (MatriX tells it live through a provider of its own)
-- Links of an app that is only in the private space (Instagram) open there from the main profile: Keyarchy, chosen in Android's settings to open instagram.com links, passes them through the clipboard to itself installed in the private space (unlocking it if needed), which opens them
+- Links of an app that is only in the private space (Instagram) open there from the main profile: Lume, chosen in Android's settings to open instagram.com links, passes them through the clipboard to itself installed in the private space (unlocking it if needed), which opens them
 - A navigation going on (Google Maps) in the entry of its app, first in the list, with the next turn and the arrival under it; a tap goes back to it
 - Notifications (not the silent ones), searchable by their text; a one-to-one message from a starred contact goes into the entry of that person and moves it forward, as does typing in their chat in WhatsApp, Element X or MatriX (MatriX tells the keyboard its room in `org.ferrao.homekey.room`; for the others the name of the chat is read by the accessibility service); in the strip a notification or a message is dismissed by sliding it to the right (apps, people and shortcuts leave the recent ones only on the home screen)
 - What players are playing, in the place of the player app
 - Today's events of the calendar, coming forward as they get near, with the name of their calendar (or its address, shortened) under them on the home screen; the calendars in it are chosen in Settings › Calendars
-- Shortcuts of the apps turned on in Settings › App shortcuts (all off at first but Termarchy; each app with its shortcuts listed and a switch) and the ones pinned to Keyarchy ("add to home screen"); the shortcuts of conversations with a starred contact (WhatsApp, Messages) are left out, as the contact has its entry; any shortcut can be removed from the list; the panes of Termarchy come forward by their agent, as Termarchy tells it live through a provider of its own (shortcuts in the background may change only 10 times a day): now while it works or waits for input, else from when it stopped, with the icon of Termarchy, whose eyes blink like a cursor while the agent works (as in Termarchy), and under it only "blocked" or "done"
+- Shortcuts of the apps turned on in Settings › App shortcuts (all off at first but Termarchy; each app with its shortcuts listed and a switch) and the ones pinned to Lume ("add to home screen"); the shortcuts of conversations with a starred contact (WhatsApp, Messages) are left out, as the contact has its entry; any shortcut can be removed from the list; the panes of Termarchy come forward by their agent, as Termarchy tells it live through a provider of its own (shortcuts in the background may change only 10 times a day): now while it works or waits for input, else from when it stopped, with the icon of Termarchy, whose eyes blink like a cursor while the agent works (as in Termarchy), and under it only "blocked" or "done"
 - The typed text stays where the names of the results start, also when nothing matches
 - Typed or pasted web addresses, with the icon of the app that opens them
 - Patterns: a phone number gives Call, "10 min" a timer, "7h15" an alarm
@@ -41,7 +41,7 @@ The Keyarchy icon at the left of the suggestion strip turns the suggestion strip
 - Dictation with a long press on the space bar or the microphone at the right of the suggestion strip (faint, bright while listening), and spoken commands in Portuguese ("abre o Spotify", "liga à Ema", "manda mensagem à Marta a dizer que chego às 8")
 
 # Home screen
-When Keyarchy is chosen as the home app, the home screen is the launcher mode as a vertical list above a search field (with an arrow at its left), on black, with the keyboard always open.
+When Lume is chosen as the home app, the home screen is the launcher mode as a vertical list above a search field (with an arrow at its left), on black, with the keyboard always open.
 
 - Tags, or the latest message of a person, under each name
 - Birthdays of the contacts and events taking whole days (all-day ones, and those of 24 hours or more) at fixed places: 3rd on the day (every day while an event lasts), 6th the day before, 9th two days before; a person of the list gets the birthday under the name ("🎂 faz 40 anos amanhã · 6 de dezembro") and opens as always; the birthdays Google puts in the calendar are left out, as they repeat the contacts'
@@ -61,9 +61,9 @@ All the features of HeliBoard (see its [wiki](https://github.com/HeliBorg/HeliBo
 - Symbols: `/` as the hint and long press of the period; emoji next to Enter in its alternatives, before the new line where Enter sends
 - Enter without the colored circle, like the other functional keys
 - Ctrl by sliding from shift: shift slid to c sends Ctrl+C (also Tab, arrows, numbers), with "Ctrl" on the shift key while sliding; ignored in the launcher and emoji modes
-- No toolbar: the Keyarchy icon at the left of the suggestion strip opens the apps instead, and the toolbar of HeliBoard (its keys, pinned keys and settings) is gone; the clipboard history keeps its own row of keys
+- No toolbar: the Lume icon at the left of the suggestion strip opens the apps instead, and the toolbar of HeliBoard (its keys, pinned keys and settings) is gone; the clipboard history keeps its own row of keys
 - The suggestion strip on the background of the keyboard, and nothing written on the space bar (no language, no custom text)
-- Bluetooth devices do not start music: after 15 min without media playing, Keyarchy takes the media keys (a moment of silence, with a media session of its own) until another app plays, so the play key that some car radios and headphones send when they connect or after a call does nothing instead of starting the player used last; so does a wanted play key (steering wheel, headphones) then
+- Bluetooth devices do not start music: after 15 min without media playing, Lume takes the media keys (a moment of silence, with a media session of its own) until another app plays, so the play key that some car radios and headphones send when they connect or after a call does nothing instead of starting the player used last; so does a wanted play key (steering wheel, headphones) then
 - Holding backspace deletes word by word (the first after 0.25 s, then one every 120 ms)
 - Corrections learned at once: a suggestion picked for what is not a word comes first and is the autocorrection the next time, and an autocorrection corrected in the next 5 minutes, however (retyping, a suggestion, the word touched with the cursor), teaches what was meant when the word resembles what was typed; an autocorrection undone (often a backspace meant for the space) is not done again once undone twice; a longer word picked that only completes what is typed (brasil → brasileiro) is no correction; listed, with the words learned from typing, in Settings › Text correction › Learned words, where they can be deleted, and tidied up (typos, and words learned in the wrong language)
 - A long press on a suggestion: don't suggest it, don't correct what is typed to it, or forget the correction remembered
@@ -105,11 +105,11 @@ All the features of HeliBoard (see its [wiki](https://github.com/HeliBorg/HeliBo
 </ul>
 
 # Setup
-Keyarchy needs a few things Android asks for separately:
+Lume needs a few things Android asks for separately:
 
 - Choose it as keyboard, and as home app (Settings › Apps › Default apps)
 - Notification access, for notifications (in the list and in the suggestion strip) and players
-- The accessibility service "Keyarchy chats", to tap the message box of a chat, the send button of Claude, and to leave the launcher and emoji modes on a tap in the app
+- The accessibility service "Lume chats", to tap the message box of a chat, the send button of Claude, and to leave the launcher and emoji modes on a tap in the app
 - Permissions for contacts (starred contacts), calendar (events), microphone (dictation) and photos (the last screenshot)
 - For glide typing, the closed source library, as in HeliBoard
 
@@ -121,7 +121,7 @@ The APK is `app/build/outputs/apk/debug/Keyarchy_<version>-debug.apk`, with the 
 
 # License
 
-Keyarchy, like HeliBoard (a fork of OpenBoard), is licensed under GNU General Public License v3.0.
+Lume, like HeliBoard (a fork of OpenBoard), is licensed under GNU General Public License v3.0.
 
  > Permissions of this strong copyleft license are conditioned on making available complete source code of licensed works and modifications, which include larger works using a licensed work, under the same license. Copyright and license notices must be preserved. Contributors provide an express grant of patent rights.
 
@@ -129,10 +129,10 @@ See repo's [LICENSE](/LICENSE) file.
 
 Since the app is based on Apache 2.0 licensed AOSP Keyboard, an [Apache 2.0](LICENSE-Apache-2.0) license file is provided.
 The names of the emojis (`assets/emoji/nomes.txt`) come from the CLDR annotations, under the [Unicode License v3](https://www.unicode.org/license.txt).
-The icon of Keyarchy (a crown of three `^`, as a terminal writes Ctrl, over the `_` of the cursor) is its own; the icon of HeliBoard, no longer used, was licensed under [Creative Commons BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([license file](LICENSE-CC-BY-SA-4.0)).
+The icon of Lume (a crown of three `^`, as a terminal writes Ctrl, over the `_` of the cursor) is its own; the icon of HeliBoard, no longer used, was licensed under [Creative Commons BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([license file](LICENSE-CC-BY-SA-4.0)).
 
 # Credits
-- [HeliBoard](https://github.com/HeliBorg/HeliBoard), which Keyarchy is a fork of, and its [contributors](https://github.com/HeliBorg/HeliBoard/graphs/contributors)
+- [HeliBoard](https://github.com/HeliBorg/HeliBoard), which Lume is a fork of, and its [contributors](https://github.com/HeliBorg/HeliBoard/graphs/contributors)
 - [OpenBoard](https://github.com/openboard-team/openboard)
 - [AOSP Keyboard](https://android.googlesource.com/platform/packages/inputmethods/LatinIME/)
 - [LineageOS](https://review.lineageos.org/admin/repos/LineageOS/android_packages_inputmethods_LatinIME)

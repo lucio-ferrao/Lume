@@ -23,7 +23,7 @@
     <string name="voice_in_keyboard">Ditado dentro do teclado</string>
     <string name="voice_in_keyboard_summary">Toque longo na barra de espaços (ou a tecla de voz) para ditar com o reconhecimento de voz do sistema sem trocar de teclado. Toque no espaço para parar. Precisa da permissão do microfone.</string>
     <string name="notification_icons">Notificações com o ecrã apagado</string>
-    <string name="notification_icons_summary">Com o ecrã apagado, o ecrã fica preto, com o ícone do Keyarchy sobre o sensor da impressão digital e os ícones a branco das apps que têm notificações não silenciosas no canto superior esquerdo, como na barra de estado. Precisa do serviço de acessibilidade do Keyarchy.</string>
+    <string name="notification_icons_summary">Com o ecrã apagado, o ecrã fica preto, com o ícone do Lume sobre o sensor da impressão digital e os ícones a branco das apps que têm notificações não silenciosas no canto superior esquerdo, como na barra de estado. Precisa do serviço de acessibilidade do Lume.</string>
     <string name="voice_in_keyboard_no_permission">O ditado precisa da permissão do microfone</string>
     <string name="voice_in_keyboard_error">Erro no ditado (%d)</string>
     <string name="use_personalized_dicts">"Sugestões personalizadas"</string>
@@ -105,8 +105,8 @@
     <string name="incognito">Impor modo incógnito</string>
     <string name="day_night_mode">Modo diurno/noturno automático</string>
     <string name="day_night_mode_summary">Aparência usa as definições do sistema</string>
-    <string name="spell_checker_service_name">Corretor ortográfico Keyarchy</string>
-    <string name="ime_settings">Definições do Keyarchy</string>
+    <string name="spell_checker_service_name">Corretor ortográfico Lume</string>
+    <string name="ime_settings">Definições do Lume</string>
     <string name="settings_category_input">Introdução</string>
     <string name="settings_category_additional_keys">Teclas adicionais</string>
     <string name="settings_category_correction">Correções</string>
@@ -121,7 +121,7 @@
     <string name="prefs_long_press_keyboard_to_change_lang_summary">Toque longo na barra de Espaço abre o menu de seleção do método de entrada</string>
     <string name="prefs_keyboard_height_scale">Altura do teclado</string>
     <string name="key_borders">Limite das teclas</string>
-    <string name="android_spell_checker_settings">Definições do corretor ortográfico Keyarchy</string>
+    <string name="android_spell_checker_settings">Definições do corretor ortográfico Lume</string>
     <string name="auto_correction_confidence">Confiança da correção automática</string>
     <string name="enable_clipboard_history_summary">Se desativado, a tecla da área de transferência colará o conteúdo disponível</string>
     <string name="select_input_method">"Escolher o método de entrada"</string>
@@ -539,12 +539,12 @@
     <string name="launcher_edit_name">Nome de %s:</string>
     <string name="launcher_edit_tags">Etiquetas de %s:</string>
     <string name="launcher_edit_element">Conversa no Element de %s (@pessoa:servidor):</string>
-    <string name="launcher_notifications_label">Notificações do Keyarchy (modo launcher)</string>
+    <string name="launcher_notifications_label">Notificações do Lume (modo launcher)</string>
     <string name="launcher_command_not_understood">Não percebi</string>
     <string name="launcher_command_no_app">Não encontrei a app: %s</string>
     <string name="launcher_command_no_contact">Não encontrei o contacto: %s</string>
     <string name="launcher_command_error">Erro: %s</string>
-    <string name="screen_agent_label">Conversas do Keyarchy</string>
+    <string name="screen_agent_label">Conversas do Lume</string>
     <string name="screen_agent_description">Quando se abre uma conversa a partir do modo launcher, toca na caixa de mensagem para o teclado ficar aberto.</string>
     <string name="launcher_stop_player">Parar %s</string>
     <string name="launcher_next_player">Música seguinte no %s</string>
@@ -564,7 +564,7 @@
     <string name="launcher_ssh_gone">O Termarchy deixou de responder</string>
     <string name="launcher_ssh_timeout">O Termarchy não respondeu</string>
     <string name="launcher_call_person">Ligar %1$s (%2$s)</string>
-    <string name="home_label">Início do Keyarchy</string>
+    <string name="home_label">Início do Lume</string>
     <string name="launcher_unlock_private_space">Desbloquear espaço privado</string>
     <string name="launcher_settings_screen">Definições › %1$s</string>
     <string name="launcher_lock_private_space">Bloquear espaço privado</string>
@@ -583,7 +583,7 @@
     <string name="mousarchy_stopped">Parado: %s. Emparelha uma vez em Opções de programador › Depuração sem fios › Sincronizar dispositivo com código de sincronização.</string>
     <string name="mousarchy_pc_code">Código mostrado no PC</string>
     <string name="mousarchy_pair">Emparelhar</string>
-    <string name="app_shortcuts_not_home">Só a app de ecrã inicial pode ver os atalhos das apps: escolhe o Keyarchy como app de ecrã inicial (Definições › Apps › Apps predefinidas).</string>
+    <string name="app_shortcuts_not_home">Só a app de ecrã inicial pode ver os atalhos das apps: escolhe o Lume como app de ecrã inicial (Definições › Apps › Apps predefinidas).</string>
     <string name="link_relay">Links para o espaço privado</string>
     <string name="launcher_birthday">🎂 %1$s faz anos %2$s</string>
     <string name="launcher_birthday_age">🎂 %1$s faz %2$d anos %3$s</string>
