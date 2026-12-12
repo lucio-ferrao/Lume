@@ -1956,6 +1956,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         private var directRooms = emptyMap<String, String>()
         /** MatriX, the fork of Element X, and Element X from the store */
         private val ELEMENT_PACKAGES = listOf("org.ferrao.matrix", "io.element.android.x")
+        private const val MESSAGES = "com.google.android.apps.messaging"
         /** the installed one of [ELEMENT_PACKAGES], MatriX first, set when the list loads */
         private var elementPackage = ELEMENT_PACKAGES.first()
         private var elementIcon: Drawable? = null
@@ -2647,17 +2648,23 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         /** whether [packageName] is a chat app whose people are in the list: Element X (or MatriX) or WhatsApp */
         fun isChatApp(packageName: String?) = packageName in ELEMENT_PACKAGES || packageName == "com.whatsapp"
 
-        /**
-         * Moves the person a chat open in a chat app is with forward, as if just opened from the list: [title] is the
-         * name at the top of the chat ("Paula Costa", MatriX's "misty 😎"). Nothing for a group or someone not starred.
-         */
+        /** whether [packageName] is the app of the SMS (Google Messages), whose chats move their contact forward too */
+        fun isSmsApp(packageName: String?) = packageName == MESSAGES
+
         /** the person whose chat the keyboard last opened in (its key), to leave it out of the alternatives there */
         private var openChat: String? = null
 
+        /**
+         * Moves the person a chat open in a chat or SMS app is with forward, as if just opened from the list: [title] is
+         * the name at the top of the chat ("Paula Costa", MatriX's "misty 😎"), a starred contact or one of the
+         * contact accounts. Nothing for a group or someone else.
+         */
         fun bumpChat(context: Context, title: String) {
-            personNamed(titleName(title), apps.filter { it.whatsAppDataId != null }, { it.names }, { it.tags })
-                ?.let { bumpOpenChat(context, it) }
+            personNamed(titleName(title), people(), { it.names }, { it.tags })?.let { bumpOpenChat(context, it) }
         }
+
+        /** the people of the list: the starred contacts with WhatsApp, and the contacts of the contact accounts */
+        private fun people() = apps.filter { it.whatsAppDataId != null } + accountContacts
 
         /** the same for a chat of MatriX, which tells the keyboard its room ([ChatRoom]): the person linked to that room */
         fun bumpRoom(context: Context, roomId: String) {
@@ -2679,9 +2686,13 @@ class AppLauncherMode(private val context: Context) : StripSearch {
          * The person in the list (a starred contact) a notification of WhatsApp or Element X comes from, if it is a
          * one-to-one chat: by the Element room of their link, or by their name as the title ("Paula Costa",
          * "Paula Costa (2 mensagens)", Element's "misty: misty"). For WhatsApp, else the shortcut of its chat (a person
-         * not starred, a group), by the shortcut the notification belongs to.
+         * not starred, a group), by the shortcut the notification belongs to. An SMS of Google Messages: the contact
+         * named in its title, also one of the contact accounts.
          */
         private fun personOf(notification: LauncherNotificationService.Entry): App? {
+            // an SMS: the contact by the name in the title, a starred one or one of the contact accounts
+            if (notification.packageName == MESSAGES)
+                return if (notification.isGroup) null else personNamed(titleName(notification.title), people(), { it.names }, { it.tags })
             if (notification.packageName == "com.whatsapp") notification.shortcutId?.let { id ->
                 apps.firstOrNull { it.shortcut?.packageName == "com.whatsapp" && it.shortcut.id == id }?.let { return it }
             }

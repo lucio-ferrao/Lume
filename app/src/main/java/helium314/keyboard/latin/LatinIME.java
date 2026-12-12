@@ -908,7 +908,8 @@ public class LatinIME extends InputMethodService implements
         if (!restarting && chatRoom != null)
             AppLauncherMode.Companion.bumpRoom(this, chatRoom);
         else if (!restarting && (editorInfo.inputType & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-                && AppLauncherMode.Companion.isChatApp(editorInfo.packageName))
+                && (AppLauncherMode.Companion.isChatApp(editorInfo.packageName)
+                    || AppLauncherMode.Companion.isSmsApp(editorInfo.packageName)))
             ScreenAgentService.Companion.bumpOpenChatSoon(editorInfo.packageName);
 
         final boolean needToCallLoadKeyboardLater;
