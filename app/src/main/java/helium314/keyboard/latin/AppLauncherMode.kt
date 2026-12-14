@@ -43,6 +43,8 @@ import android.content.ContentValues
 import android.database.ContentObserver
 import java.util.Calendar
 import android.graphics.Typeface
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -629,7 +631,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             address?.let { entry("drive", context.getString(R.string.launcher_drive, app.label, it),
                 Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(it))).setPackage(MAPS_PACKAGE)) },
             // a contact without WhatsApp opens in the contacts app already
-            contactId?.takeIf { app.whatsAppDataId != null }?.let { entry("contact", context.getString(R.string.launcher_open_contact, app.label),
+            contactId?.takeIf { app.whatsAppDataId != null || app.whatsAppChat != null }?.let { entry("contact", context.getString(R.string.launcher_open_contact, app.label),
                 Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, it.toLong()))) },
         )
     }
@@ -1008,12 +1010,13 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         }
         try {
             // a chat: tap its message box once it is open, so the keyboard stays
-            if (app.element != null || app.whatsAppDataId != null)
+            if (app.element != null || app.whatsAppDataId != null || app.whatsAppChat != null)
                 ScreenAgentService.focusMessageFieldSoon(if (app.element != null) elementPackage else "com.whatsapp")
             if (app.element != null)
                 context.startActivity(elementIntent(app.element!!))
             else if (app.whatsAppDataId != null)
                 context.startActivity(whatsAppChatIntent(app.whatsAppDataId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            else if (app.whatsAppChat != null) openWhatsAppChat(app)
             else if (app.shortcut != null) startShortcut(app)
             else if (context.getSystemService(UserManager::class.java).isQuietModeEnabled(app.user)) launchWhenUnlocked(app)
             else context.getSystemService(LauncherApps::class.java).startMainActivity(app.component, app.user, null, null)
@@ -1022,6 +1025,32 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             Log.w(TAG, "can't launch ${app.key}", e)
         }
         stop()
+    }
+
+    /**
+     * Opens the WhatsApp chat that went into a contact ([App.whatsAppChat]): by its shortcut while WhatsApp still has
+     * it, else by the contact's phone number, else the contact.
+     */
+    private fun openWhatsAppChat(app: App) {
+        try {
+            context.getSystemService(LauncherApps::class.java).startShortcut("com.whatsapp", app.whatsAppChat!!, null, null, app.user)
+            return
+        } catch (e: Exception) {
+            Log.i(TAG, "the WhatsApp chat of ${app.key} has no shortcut any more", e)
+        }
+        val id = app.contactId ?: return
+        val number = contactData(id).first?.let { internationalNumber(it) }
+        context.startActivity((if (number != null)
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$number")).setPackage("com.whatsapp")
+        else Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** a phone number as WhatsApp takes it, digits with the country code (in the country of the SIM if it has none) */
+    private fun internationalNumber(number: String): String? {
+        val country = context.getSystemService(TelephonyManager::class.java)?.simCountryIso?.takeIf { it.isNotEmpty() }
+            ?: Locale.getDefault().country
+        return PhoneNumberUtils.formatNumberToE164(number, country.uppercase(Locale.ROOT))?.removePrefix("+")
     }
 
     private fun startShortcut(app: App) {
@@ -1740,7 +1769,12 @@ class AppLauncherMode(private val context: Context) : StripSearch {
               /** for a shortcut of an app (a long press on its icon) or one pinned to Keyarchy */
               val shortcut: Shortcut? = null,
               /** for a contact of an account turned on in "Contact accounts": its id ([ContactsContract.Contacts._ID]) */
-              val contactId: Long? = null) {
+              val contactId: Long? = null,
+              /**
+               * for such a contact, the WhatsApp chat with them that went into their entry, found by name: its WhatsApp
+               * id, which is the id of the chat's shortcut (…@lid, …@s.whatsapp.net)
+               */
+              val whatsAppChat: String? = null) {
         /** the file of the processed icon in the cache, to show the list at once after a restart of the keyboard */
         var iconFile: String? = null
         /** for a person: the newest message from them in the status bar, shown in their entry and opened by it */
@@ -1848,6 +1882,8 @@ class AppLauncherMode(private val context: Context) : StripSearch {
         private val SEARCH = Regex("""^(?:s|search)\s+(.+)$""", RegexOption.IGNORE_CASE)
         private val KNOWN_BROWSERS = setOf("org.mozilla.firefox", "com.android.chrome", "com.duckduckgo.mobile.android")
         private const val PREF_LAST_USED = "app_search_last_launch"
+        /** the WhatsApp chats that went into a contact of the contact accounts ([App.whatsAppChat]): "key=WhatsApp id" lines */
+        private const val PREF_WHATSAPP_CHATS = "app_search_whatsapp_chats"
         /** when entries were dismissed from the recent ones, "key=millis" lines as [PREF_LAST_USED] */
         private const val PREF_DISMISSED_RECENT = "app_search_dismissed_recent"
         private const val PREF_CHOICES = "app_search_choices"
@@ -2030,9 +2066,12 @@ class AppLauncherMode(private val context: Context) : StripSearch {
                             }
                         }
                     }
-                    val loaded = loadApps(context)
+                    val all = loadApps(context)
+                    val contacts = loadAccountContacts(context, all)
+                    // a WhatsApp chat that went into a contact is not an entry of its own
+                    val inContacts = contacts.mapNotNull { it.whatsAppChat }.toSet()
+                    val loaded = all.filterNot { it.shortcut?.packageName == "com.whatsapp" && it.shortcut.id in inContacts }
                     saveApps(context, loaded)
-                    val contacts = loadAccountContacts(context, loaded)
                     main.post {
                         apps = loaded
                         accountContacts = contacts
@@ -2231,6 +2270,46 @@ class AppLauncherMode(private val context: Context) : StripSearch {
          * ones with WhatsApp): one with WhatsApp opens its chat, with the WhatsApp icon; one without opens in the
          * contacts app, with its icon.
          */
+        /** whether the WhatsApp id of a chat (the id of its shortcut) is a person's, not a group's */
+        internal fun isWhatsAppPerson(id: String) = id.endsWith("@lid") || id.endsWith(WHATSAPP_USER_SUFFIX)
+
+        /**
+         * Puts the WhatsApp chats with a person (shortcuts of [list]) into the one contact of [found] with the same name,
+         * for good: the link is kept ([PREF_WHATSAPP_CHATS]), so the contact still opens the chat after WhatsApp stops
+         * offering its shortcut, and the contact takes the recency of the chat when the chat is newer. Returns the links
+         * of the contacts in [found], by key.
+         */
+        private fun linkWhatsAppChats(context: Context, found: List<Pair<Long, String>>, list: List<App>): Map<String, String> {
+            val prefs = context.prefs()
+            val linked = prefs.getString(PREF_WHATSAPP_CHATS, "")!!.lines().mapNotNull { line ->
+                val i = line.indexOf('=')
+                if (i < 1) null else line.substring(0, i) to line.substring(i + 1)
+            }.toMap(mutableMapOf())
+            val keys = found.map { "contact|${it.first}" }.toSet()
+            var linksChanged = linked.keys.retainAll(keys)
+            val byName = found.groupBy { normalize(it.second) }
+            val lastUsed = readTimes(context, PREF_LAST_USED)
+            var timesChanged = false
+            val now = System.currentTimeMillis()
+            for (chat in list) {
+                val shortcut = chat.shortcut?.takeIf { it.packageName == "com.whatsapp" && isWhatsAppPerson(it.id) } ?: continue
+                val (id, _) = byName[chat.normalizedOriginal]?.singleOrNull() ?: continue
+                val key = "contact|$id"
+                if (linked[key] != shortcut.id) {
+                    linked[key] = shortcut.id
+                    linksChanged = true
+                }
+                val time = maxOf(lastUsed[chat.key] ?: 0L, shortcut.changedTime(now))
+                if (time > (lastUsed[key] ?: 0L)) {
+                    lastUsed[key] = time
+                    timesChanged = true
+                }
+            }
+            if (linksChanged) prefs.edit { putString(PREF_WHATSAPP_CHATS, linked.entries.joinToString("\n") { "${it.key}=${it.value}" }) }
+            if (timesChanged) saveTimes(context, PREF_LAST_USED, lastUsed)
+            return linked
+        }
+
         private fun loadAccountContacts(context: Context, list: List<App>): List<App> {
             val accounts = contactAccounts(context)
             if (accounts.isEmpty()) return emptyList()
@@ -2261,7 +2340,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
                 )?.use { cursor ->
                     while (cursor.moveToNext()) chats.putIfAbsent(cursor.getLong(1), cursor.getLong(0))
                 }
-                val contacts = mutableListOf<App>()
+                val found = mutableListOf<Pair<Long, String>>()
                 resolver.query(ContactsContract.Contacts.CONTENT_URI,
                     arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY), null, null, null
                 )?.use { cursor ->
@@ -2269,22 +2348,31 @@ class AppLauncherMode(private val context: Context) : StripSearch {
                         val id = cursor.getLong(0)
                         if (id !in ids) continue
                         val name = cursor.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-                        if (name in people) continue
-                        val chat = chats[id]
-                        contacts.add(if (chat != null && whatsApp != null) {
-                            // the same id as a starred contact's chat, so a name or tags given to it stay if it is starred
-                            val kissId = "whatsapp://$name"
-                            App("contact|$id", kissId, name, whatsApp.component, whatsApp.user, whatsApp.icon, names[kissId],
-                                tags[kissId].orEmpty(), chat, contactId = id)
-                        } else {
-                            val kissId = "contact://$id"
-                            App("contact|$id", kissId, name, contactsApp.component, contactsApp.user, contactsApp.icon, names[kissId],
-                                tags[kissId].orEmpty(), contactId = id,
-                                intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)))
-                        })
+                        if (name !in people) found.add(id to name)
                     }
                 }
-                contacts
+                val linked = linkWhatsAppChats(context, found, list)
+                found.map { (id, name) ->
+                    val key = "contact|$id"
+                    val chat = chats[id]
+                    val whatsAppChat = linked[key]
+                    if (chat != null && whatsApp != null) {
+                        // the same id as a starred contact's chat, so a name or tags given to it stay if it is starred
+                        val kissId = "whatsapp://$name"
+                        App(key, kissId, name, whatsApp.component, whatsApp.user, whatsApp.icon, names[kissId],
+                            tags[kissId].orEmpty(), chat, contactId = id, whatsAppChat = whatsAppChat)
+                    } else if (whatsAppChat != null && whatsApp != null) {
+                        // opens their WhatsApp chat ([openWhatsAppChat]), so it shows as WhatsApp
+                        val kissId = "contact://$id"
+                        App(key, kissId, name, whatsApp.component, whatsApp.user, whatsApp.icon, names[kissId],
+                            tags[kissId].orEmpty(), contactId = id, whatsAppChat = whatsAppChat)
+                    } else {
+                        val kissId = "contact://$id"
+                        App(key, kissId, name, contactsApp.component, contactsApp.user, contactsApp.icon, names[kissId],
+                            tags[kissId].orEmpty(), contactId = id,
+                            intent = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)))
+                    }
+                }
             } catch (e: SecurityException) {
                 Log.w(TAG, "no permission to read contacts", e)
                 emptyList()
@@ -2694,6 +2782,7 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             if (notification.packageName == MESSAGES)
                 return if (notification.isGroup) null else personNamed(titleName(notification.title), people(), { it.names }, { it.tags })
             if (notification.packageName == "com.whatsapp") notification.shortcutId?.let { id ->
+                accountContacts.firstOrNull { it.whatsAppChat == id }?.let { return it }
                 apps.firstOrNull { it.shortcut?.packageName == "com.whatsapp" && it.shortcut.id == id }?.let { return it }
             }
             if (notification.isGroup || notification.packageName !in ELEMENT_PACKAGES && notification.packageName != "com.whatsapp")
