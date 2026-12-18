@@ -12,9 +12,9 @@ import android.os.Process
 import helium314.keyboard.latin.utils.Log
 
 /**
- * Opens links of an app that is only in the private space (Instagram) from the main profile, where Android does not
- * pass them across. In the main profile it gets the link (Keyarchy chosen in Android's settings to open instagram.com
- * links), puts it in the clipboard, which the private space shares, and starts itself in the private space (unlocking
+ * Opens links of apps that are only in the private space (Instagram, Facebook) from the main profile, where Android
+ * does not pass them across. In the main profile it gets the link (Keyarchy chosen in Android's settings to open
+ * instagram.com and facebook.com links), puts it in the clipboard, which the private space shares, and starts itself in the private space (unlocking
  * it first if needed); there, started as an app, it reads the link from the clipboard and opens it, in the app of the
  * private space. Without a private space, or Keyarchy in it, the link goes to the browser. No screen; not in the list
  * of the launcher mode.

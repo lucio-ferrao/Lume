@@ -127,7 +127,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <!-- Home screen, when Keyarchy is chosen as the home app: opens the keyboard in the launcher mode -->
         <!-- a task of its own (as Launcher3): with the affinity of the app, the settings launched from the list went to
              the task of the home screen, which was already in front, and nothing opened -->
-        <!-- links of an app only in the private space (Instagram), passed to it through the clipboard -->
+        <!-- links of apps only in the private space (Instagram, Facebook), passed to it through the clipboard -->
         <activity android:name="helium314.keyboard.latin.LinkRelayActivity"
             android:label="@string/link_relay"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
@@ -145,6 +145,18 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
                 <data android:scheme="https" />
                 <data android:host="instagram.com" />
                 <data android:host="www.instagram.com" />
+                <data android:host="facebook.com" />
+                <data android:host="www.facebook.com" />
+                <data android:host="m.facebook.com" />
+                <data android:host="web.facebook.com" />
+                <data android:host="mobile.facebook.com" />
+                <data android:host="mbasic.facebook.com" />
+                <data android:host="touch.facebook.com" />
+                <data android:host="fb.com" />
+                <data android:host="fb.me" />
+                <data android:host="fb.watch" />
+                <data android:host="www.fb.watch" />
+                <data android:host="m.fb.watch" />
             </intent-filter>
         </activity>
 
