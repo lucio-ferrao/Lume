@@ -85,7 +85,7 @@ class NotificationIcons(private val service: AccessibilityService) {
         }
         if (field == null) show()
         val ring = ring ?: return
-        ring.items = LauncherNotificationService.entries().take(MAX_ICONS).map { entry ->
+        ring.items = LauncherNotificationService.statusBar().take(MAX_ICONS).map { entry ->
             val icon = try { entry.smallIcon?.loadDrawable(service) } catch (e: Exception) { null }
             Ring.Item(icon, entry.shortName(service), entry.time)
         }

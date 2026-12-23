@@ -993,8 +993,13 @@ class AppLauncherMode(private val context: Context) : StripSearch {
             startActivity(it)
             return
         }
+        // a notification that left the status bar and has nothing to open any more: its app
         app.notification?.let {
-            it.open()
+            if (!it.open()) try {
+                context.getSystemService(LauncherApps::class.java).startMainActivity(app.component, app.user, null, null)
+            } catch (e: Exception) {
+                Log.w(TAG, "can't launch ${app.key}", e)
+            }
             stop()
             return
         }
