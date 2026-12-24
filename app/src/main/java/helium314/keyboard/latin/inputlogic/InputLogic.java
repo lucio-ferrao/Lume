@@ -1228,7 +1228,8 @@ public final class InputLogic {
         }
         // isComposingWord() may have changed since we stored wasComposing
         if (mWordComposer.isComposingWord()) {
-            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearch()) {
+            // O ponto não corrige a palavra: em "lucio.ferrao@…" o "lucio" passava a "lúcio".
+            if (settingsValues.mAutoCorrectEnabled && ! isInlineEmojiSearch() && codePoint != Constants.CODE_PERIOD) {
                 final String separator = shouldAvoidSendingCode ? LastComposedWord.NOT_A_SEPARATOR
                         : StringUtils.newSingleCodePointString(codePoint);
                 commitCurrentAutoCorrection(settingsValues, separator, handler);
